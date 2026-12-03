@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 //
 // A phone drops transient toasts entirely — on a screen that small they cover
 // the thing just acted on, and the result of an action is already visible in
-// the UI — and renders the prompts that remain (the update prompt) with the
-// plain toast list instead of sileo's pill. Everything else, a tablet and an
-// installed desktop PWA included, keeps sileo.
+// the UI — and shows only the prompts that wait for an answer (the update
+// prompt). Everything else, a tablet and an installed desktop PWA included,
+// shows every toast.
 //
 // Measured as the shorter side of the device's screen, so rotating a phone
 // doesn't change the answer: a 390x844 phone is 390 either way up, while the

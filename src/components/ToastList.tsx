@@ -53,8 +53,13 @@ const ToastList: React.FC = () => {
               <Icon size={18} strokeWidth={2.4} />
             </span>
             <span className="toast-text">
-              <span className="toast-msg">{t.message}</span>
-              {t.description && <span className="toast-desc">{t.description}</span>}
+              <span className="toast-msg" dir="auto">{t.message}</span>
+              {/* One line per "\n", each with its own direction, so a
+                  Hebrew name reads right-to-left without scrambling the
+                  English around it. */}
+              {t.description?.split("\n").map((line, i) => (
+                <span key={i} className="toast-desc" dir="auto">{line}</span>
+              ))}
             </span>
             {t.action && (
               <button

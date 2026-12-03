@@ -4,9 +4,6 @@ import './utility/installPrompt';
 // Applies the saved appearance (Light / Dark) before first paint.
 import './utility/theme';
 import './css/index.css';
-import 'sileo/styles.css';
-import './css/sileo.css';
-// The plain toast list, used instead of sileo on a phone / installed PWA.
 import './css/Toast.css';
 import './css/InstallHelpModal.css';
 import React from "react";
@@ -14,8 +11,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import NotFound from "./components/NotFound";
 import ErrorBoundary from "./components/ErrorBoundary";
-import AppToaster from "./components/AppToaster";
-import ToastLab from "./components/ToastLab";
+import ToastList from "./components/ToastList";
 import PwaReloadPrompt from "./components/PwaReloadPrompt";
 import { HomeworkProvider } from "./context/HomeworkContext";
 import { TimeBlockProvider } from "./context/TimeBlockContext";
@@ -25,11 +21,6 @@ import { CoinsProvider } from "./context/CoinsContext";
 import { PomodoroProvider } from "./context/PomodoroContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { UpdateProvider } from "./context/UpdateContext";
-
-// Dev-only toast playground: visit ?toastlab=1 to fire every toast kind from
-// every position.
-const showToastLab =
-  import.meta.env.DEV && new URLSearchParams(location.search).get("toastlab") === "1";
 
 // Mobile debug console: dev builds only, visit ?debug=1 to enable on phones.
 if (import.meta.env.DEV && new URLSearchParams(location.search).get("debug") === "1") {
@@ -76,8 +67,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                   <TimeBlockProvider>
                     <NotificationProvider>
                       <App />
-                      <AppToaster />
-                      {showToastLab && <ToastLab />}
+                      <ToastList />
                       <PwaReloadPrompt />
                     </NotificationProvider>
                   </TimeBlockProvider>

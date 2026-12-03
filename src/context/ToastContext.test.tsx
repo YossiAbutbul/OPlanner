@@ -1,37 +1,19 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
-import { sileo } from "sileo";
 import { ToastProvider, useToast, useToastQueue } from "./ToastContext";
-
-// Sileo owns the queue and rendering; these tests cover the mapping this
-// context does on top of it (kind, durations, action button, coalescing).
-vi.mock("sileo", () => {
-  let n = 0;
-  const make = () => `sileo-${++n}`;
-  return {
-    sileo: {
-      success: vi.fn(make),
-      error: vi.fn(make),
-      info: vi.fn(make),
-      dismiss: vi.fn(),
-    },
-  };
-});
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <ToastProvider>{children}</ToastProvider>
 );
 
-// The API and the plain list's queue come from separate contexts; most tests
-// only need the API, the phone ones need both.
+// The API and the queue come from separate contexts.
 const renderToast = () =>
   renderHook(() => ({ api: useToast(), toasts: useToastQueue() }), { wrapper });
 
 describe("ToastContext", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.clearAllMocks();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -41,80 +23,107 @@ describe("ToastContext", () => {
     expect(() => renderHook(() => useToast())).toThrow(/within ToastProvider/);
   });
 
-  it("maps success/error/info onto the matching sileo call", () => {
-    const { result } = renderHook(() => useToast(), { wrapper });
+  it("queues success/error/info with their kind, message and description", () => {
+    const { result } = renderToast();
 
-    act(() => void result.current.success("yay"));
-    act(() => void result.current.error("oh no"));
-    act(() => void result.current.info("fyi"));
+    act(() => void result.current.api.success("yay", { description: "line" }));
+    act(() => void result.current.api.error("oh no"));
+    act(() => void result.current.api.info("fyi"));
 
-    expect(sileo.success).toHaveBeenCalledWith(expect.objectContaining({ title: "yay" }));
-    expect(sileo.error).toHaveBeenCalledWith(expect.objectContaining({ title: "oh no" }));
-    expect(sileo.info).toHaveBeenCalledWith(expect.objectContaining({ title: "fyi" }));
+    expect(result.current.toasts.map((t) => [t.kind, t.message])).toEqual([
+      ["success", "yay"],
+      ["error", "oh no"],
+      ["info", "fyi"],
+    ]);
+    expect(result.current.toasts[0].description).toBe("line");
   });
 
-  it("gives errors a longer duration than success/info, and sticky toasts none", () => {
-    const { result } = renderHook(() => useToast(), { wrapper });
+  it("auto-dismisses after 4.5s, errors after 6s, sticky toasts never", () => {
+    const { result } = renderToast();
 
-    act(() => void result.current.success("a"));
-    act(() => void result.current.error("b"));
-    act(() => void result.current.info("c", { sticky: true }));
+    act(() => void result.current.api.success("a"));
+    act(() => void result.current.api.error("b"));
+    act(() => void result.current.api.info("c", { sticky: true }));
 
-    expect(vi.mocked(sileo.success).mock.calls[0][0].duration).toBe(4500);
-    expect(vi.mocked(sileo.error).mock.calls[0][0].duration).toBe(6000);
-    expect(vi.mocked(sileo.info).mock.calls[0][0].duration).toBeNull();
+    act(() => void vi.advanceTimersByTime(4600));
+    expect(result.current.toasts.map((t) => t.message)).toEqual(["b", "c"]);
+    act(() => void vi.advanceTimersByTime(1500));
+    expect(result.current.toasts.map((t) => t.message)).toEqual(["c"]);
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(result.current.toasts.map((t) => t.message)).toEqual(["c"]);
   });
 
-  it("passes an action through as sileo's button", () => {
-    const { result } = renderHook(() => useToast(), { wrapper });
+  it("keeps an action on the toast", () => {
+    const { result } = renderToast();
     const onClick = vi.fn();
 
-    act(() => void result.current.info("Chat cleared", { action: { label: "Undo", onClick } }));
+    act(() => void result.current.api.info("Chat cleared", { action: { label: "Undo", onClick } }));
 
-    const opts = vi.mocked(sileo.info).mock.calls[0][0];
-    expect(opts.button).toMatchObject({ title: "Undo" });
-    opts.button!.onClick();
+    const action = result.current.toasts[0].action!;
+    expect(action.label).toBe("Undo");
+    action.onClick();
     expect(onClick).toHaveBeenCalled();
   });
 
-  it("coalesces identical non-sticky toasts by dismissing the live twin", () => {
-    const { result } = renderHook(() => useToast(), { wrapper });
+  it("coalesces an identical toast instead of stacking a second one", () => {
+    const { result } = renderToast();
 
-    let first = "";
-    act(() => {
-      first = result.current.success("Notes saved");
-    });
-    expect(sileo.dismiss).not.toHaveBeenCalled();
-
-    act(() => void result.current.success("Notes saved"));
-    expect(sileo.dismiss).toHaveBeenCalledWith(first);
+    act(() => void result.current.api.success("Notes saved"));
+    act(() => void result.current.api.success("Notes saved"));
+    expect(result.current.toasts).toHaveLength(1);
 
     // A different message is its own toast, not a replacement.
-    vi.mocked(sileo.dismiss).mockClear();
-    act(() => void result.current.success("Links saved"));
-    expect(sileo.dismiss).not.toHaveBeenCalled();
+    act(() => void result.current.api.success("Links saved"));
+    expect(result.current.toasts).toHaveLength(2);
   });
 
-  it("stops tracking a toast once it has expired, so its id is not reused", () => {
-    const { result } = renderHook(() => useToast(), { wrapper });
+  it("a coalesced toast gets a fresh timer, not its twin's", () => {
+    const { result } = renderToast();
 
-    act(() => void result.current.success("Notes saved"));
+    act(() => void result.current.api.success("Notes saved"));
+    act(() => void vi.advanceTimersByTime(3000));
+    act(() => void result.current.api.success("Notes saved"));
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(result.current.toasts).toHaveLength(1);
+  });
+
+  it("caps the stack at three, evicting the oldest transient toast first", () => {
+    const { result } = renderToast();
+
+    act(() => void result.current.api.info("prompt", { sticky: true }));
+    act(() => void result.current.api.success("1"));
+    act(() => void result.current.api.success("2"));
+    act(() => void result.current.api.success("3"));
+
+    expect(result.current.toasts.map((t) => t.message)).toEqual(["prompt", "2", "3"]);
+  });
+
+  it("dismiss removes a toast by id", () => {
+    const { result } = renderToast();
+    let id = "";
     act(() => {
-      vi.advanceTimersByTime(5500);
+      id = result.current.api.success("Notes saved");
     });
-    act(() => void result.current.success("Notes saved"));
-    expect(sileo.dismiss).not.toHaveBeenCalled();
+    act(() => result.current.api.dismiss(id));
+    expect(result.current.toasts).toEqual([]);
   });
 
-  it("dismiss forwards to sileo", () => {
-    const { result } = renderHook(() => useToast(), { wrapper });
-    act(() => result.current.dismiss("sileo-42"));
-    expect(sileo.dismiss).toHaveBeenCalledWith("sileo-42");
+  // Callers pass success/error/info into effect dependency arrays. If a queued
+  // toast reshaped the API, PwaReloadPrompt's effect would re-run, dismiss its
+  // prompt and push it again without end (React error #185).
+  it("keeps the API identical across a push", () => {
+    const { result } = renderToast();
+    const before = result.current.api;
+
+    act(() => void result.current.api.success("Task updated"));
+
+    expect(result.current.toasts).toHaveLength(1);
+    expect(result.current.api).toBe(before);
   });
 });
 
-// Phone / installed PWA: sileo stands down, transient toasts are dropped,
-// and the prompts that remain go into `toasts` for ToastList to render.
+// Phone, tab or installed PWA: transient toasts are dropped, and only
+// prompts that wait for an answer reach the list.
 describe("ToastContext on a phone", () => {
   const realScreen = { width: window.screen.width, height: window.screen.height };
   const setScreen = (width: number, height: number) => {
@@ -123,7 +132,6 @@ describe("ToastContext on a phone", () => {
   };
 
   beforeEach(() => {
-    vi.clearAllMocks();
     // A phone's screen: its shorter side is what makes it a phone.
     setScreen(390, 844);
   });
@@ -143,8 +151,6 @@ describe("ToastContext on a phone", () => {
 
     expect(id).toBe("");
     expect(result.current.toasts).toEqual([]);
-    expect(sileo.success).not.toHaveBeenCalled();
-    expect(sileo.error).not.toHaveBeenCalled();
   });
 
   it("keeps a sticky prompt in its own list and dismisses it by id", () => {
@@ -160,7 +166,6 @@ describe("ToastContext on a phone", () => {
       });
     });
 
-    expect(sileo.info).not.toHaveBeenCalled();
     expect(result.current.toasts).toHaveLength(1);
     expect(result.current.toasts[0]).toMatchObject({
       id,
@@ -172,8 +177,6 @@ describe("ToastContext on a phone", () => {
 
     act(() => result.current.api.dismiss(id));
     expect(result.current.toasts).toEqual([]);
-    // The plain list owns this id, so sileo is never asked about it.
-    expect(sileo.dismiss).not.toHaveBeenCalled();
   });
 
   it("replaces an identical prompt rather than stacking a second one", () => {
