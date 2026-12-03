@@ -20,6 +20,9 @@ import type { CourseInfo, HomeworkEntry, LinkedCourse } from "../types/models";
 import { BookPlus, Download } from "lucide-react";
 import "../css/SemesterOverview.css";
 
+// Id of the stand-in Up next row for a linked course's exam.
+const LINK_EXAM_ID = "link-final-exam";
+
 interface Props {
   year: number;
   semester: string;
@@ -98,6 +101,27 @@ const SemesterOverview: React.FC<Props> = ({
     [linkedFetched, applyEdits, linksKey]
   );
   const shownTasks = useMemo(() => [...allTasks, ...linkedTasks], [allTasks, linkedTasks]);
+
+  // A linked course's exam here has no task (the date and Done flag live on
+  // the link), so Up next gets a stand-in row for it. Not on the calendar:
+  // the day list would offer to edit or delete it as a task.
+  const linkExams = useMemo<HomeworkEntry[]>(
+    () =>
+      links
+        .filter((l) => l.finalDate)
+        .map((l) => ({
+          id: LINK_EXAM_ID,
+          name: "Final exam",
+          dueDate: l.finalDate as string,
+          status: l.finalDone ? "COMPLETED" : "PENDING",
+          year,
+          semester: semesterKey,
+          course: l.name,
+          color: l.color,
+        })),
+    [links, year, semesterKey]
+  );
+  const upNextTasks = useMemo(() => [...shownTasks, ...linkExams], [shownTasks, linkExams]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -342,13 +366,16 @@ const SemesterOverview: React.FC<Props> = ({
           <OverviewStats
             totals={totals}
             completionPct={completionPct}
-            tasks={shownTasks}
+            tasks={upNextTasks}
             colorOf={(t) => {
               if (t.color) return t.color;
               const c = courses.find((co) => co.name === t.course);
               return courseColor(t.course, c?.color ?? linkOf(t.course)?.color);
             }}
             onOpenTask={(t) => {
+              // A linked exam's row isn't a task: its date is set in the
+              // Finals countdown.
+              if (t.id === LINK_EXAM_ID) return;
               setTaskEditTask(t);
               setTaskModalOpen(true);
             }}
