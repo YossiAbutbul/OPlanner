@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useHomework } from "../context/HomeworkContext";
 import { useToast } from "../context/ToastContext";
 import { parseIcs, IcsEvent } from "../utility/parseIcs";
@@ -28,10 +28,10 @@ interface Props {
   onSelectCourse: (c: string) => void;
   onImport: (events: IcsEvent[]) => void;
   onUpdateCourseFinalDate: (course: string, date: string | null) => Promise<void>;
-  // Courses from other semesters shown here. Only their exam date appears
-  // on this page: this semester's own sitting (usually a retake), kept on
+  // Courses from other semesters shown here. Their exam date here is
+  // this semester's own sitting (usually a retake), kept on
   // the link and separate from the original's final. Their tasks count in
-  // their own semester.
+  // their own semester; here they also show in Up next and on the calendar.
   links?: LinkedCourse[];
   onUpdateLinkedFinalDate?: (link: LinkedCourse, date: string | null) => Promise<void>;
   onSetLinkFinalDone?: (link: LinkedCourse, done: boolean) => Promise<void>;
@@ -63,6 +63,41 @@ const SemesterOverview: React.FC<Props> = ({
     getCourseTasks,
     applyEdits
   );
+
+  // Linked courses' tasks, from their own semester. Shown in Up next
+  // and on the calendar; stats and grades still count them only in their own semester.
+  const [linkedFetched, setLinkedFetched] = useState<HomeworkEntry[]>([]);
+  const linksKey = links.map((l) => `${l.year}|${l.semester}|${l.name}`).sort().join("");
+  useEffect(() => {
+    let cancelled = false;
+    if (links.length === 0) {
+      setLinkedFetched([]);
+      return;
+    }
+    const load = async (force: boolean) => {
+      const lists = await Promise.all(
+        links.map((l) => getCourseTasks(l.year, l.semester, l.name, force).catch(() => []))
+      );
+      if (!cancelled) setLinkedFetched(lists.flat());
+    };
+    (async () => {
+      await load(false);
+      await load(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linksKey, getCourseTasks, homework]);
+  const linkedTasks = useMemo(
+    () =>
+      applyEdits(linkedFetched, (t) =>
+        links.some((l) => l.year === t.year && l.name === t.course)
+      ).filter((t) => t.id !== FINAL_TASK_ID && links.some((l) => l.name === t.course)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [linkedFetched, applyEdits, linksKey]
+  );
+  const shownTasks = useMemo(() => [...allTasks, ...linkedTasks], [allTasks, linkedTasks]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -103,7 +138,10 @@ const SemesterOverview: React.FC<Props> = ({
       const prevLocation = id && taskEditTask
         ? { year: taskEditTask.year, semester: taskEditTask.semester, course: taskEditTask.course }
         : undefined;
-      await addHomework(id, name, dueDate, status, year, semesterKey, course, ignoreOverdue, prevLocation, startTime, endTime, notes, color);
+      // A linked course's task lives in its own semester: save it there.
+      const link = links.find((l) => l.name === course);
+      const target = link ? { year: link.year, semester: link.semester } : { year, semester: semesterKey };
+      await addHomework(id, name, dueDate, status, target.year, target.semester, course, ignoreOverdue, prevLocation, startTime, endTime, notes, color);
       setCalSelected(dueDate);
       setTaskModalOpen(false);
       setTaskEditTask(null);
@@ -304,11 +342,11 @@ const SemesterOverview: React.FC<Props> = ({
           <OverviewStats
             totals={totals}
             completionPct={completionPct}
-            tasks={allTasks}
+            tasks={shownTasks}
             colorOf={(t) => {
               if (t.color) return t.color;
               const c = courses.find((co) => co.name === t.course);
-              return courseColor(t.course, c?.color);
+              return courseColor(t.course, c?.color ?? linkOf(t.course)?.color);
             }}
             onOpenTask={(t) => {
               setTaskEditTask(t);
@@ -320,14 +358,14 @@ const SemesterOverview: React.FC<Props> = ({
             <section className="overview-section overview-calendar-section">
               <CourseCalendar
                 hint="Tip: double-click a day to add a task."
-                tasks={allTasks}
+                tasks={shownTasks}
                 selectedDate={calSelected}
                 onSelectDate={(d) => {
                   setCalSelected(d);
                   if (d) window.dispatchEvent(new CustomEvent("oplanner:select-day", { detail: { date: d } }));
                 }}
                 onCreateOnDate={(date) => {
-                  const has = allTasks.some((t) => t.dueDate === date);
+                  const has = shownTasks.some((t) => t.dueDate === date);
                   if (has) {
                     setDayModalDate(date);
                   } else {
@@ -340,7 +378,7 @@ const SemesterOverview: React.FC<Props> = ({
                   if (t.color) return t.color; // reminder/task picked color
                   if (t.course === "reminders") return "#7c4dff";
                   const c = courses.find((co) => co.name === t.course);
-                  return courseColor(t.course, c?.color);
+                  return courseColor(t.course, c?.color ?? linkOf(t.course)?.color);
                 }}
               />
             </section>
@@ -448,7 +486,11 @@ const SemesterOverview: React.FC<Props> = ({
             }
             prefilledDueDate={taskPrefillDate}
             isLoading={isLoadingAction}
-            availableCourses={courses.map((c) => c.name)}
+            // A linked course's task keeps its course: it can't move into
+            // this semester's courses.
+            availableCourses={
+              taskEditTask && linkOf(taskEditTask.course) ? undefined : courses.map((c) => c.name)
+            }
           />
         </Suspense>
       )}
@@ -457,7 +499,7 @@ const SemesterOverview: React.FC<Props> = ({
         <DayTasksModal
           isOpen={!!dayModalDate}
           date={dayModalDate}
-          tasks={allTasks.filter((t) => t.dueDate === dayModalDate)}
+          tasks={shownTasks.filter((t) => t.dueDate === dayModalDate)}
           showCourse
           onClose={() => setDayModalDate(null)}
           onAdd={() => {
@@ -486,7 +528,7 @@ const SemesterOverview: React.FC<Props> = ({
               description: `Removed from ${t.course}.`,
             });
             if (dayModalDate) {
-              const remaining = allTasks.filter(
+              const remaining = shownTasks.filter(
                 (x) => x.dueDate === dayModalDate && x.id !== t.id
               );
               if (remaining.length === 0) setDayModalDate(null);
