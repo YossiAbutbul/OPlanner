@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
@@ -18,8 +18,20 @@ const ttlFor = (kind: keyof typeof ICONS) =>
 
 const ToastList: React.FC = () => {
   const toasts = useToastQueue();
-  const { dismiss } = useToast();
+  const { dismiss, pause, resume } = useToast();
   const reduceMotion = useReducedMotion();
+
+  // While the pointer is on a toast, nothing auto-dismisses. The whole stack
+  // holds, not just that toast: a neighbour expiring would slide the one being
+  // read out from under the pointer. Checked against the queue, because a
+  // toast removed under the pointer never reports it leaving.
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const held = toasts.some((t) => t.id === hoveredId);
+  useEffect(() => {
+    if (!held) return;
+    pause();
+    return resume;
+  }, [held, pause, resume]);
 
   // Flick sideways to dismiss: judged on where the flick would land.
   const onDragEnd = (id: string) => (e: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
@@ -28,7 +40,7 @@ const ToastList: React.FC = () => {
   };
 
   return createPortal(
-    <div className="toast-stack" role="region" aria-label="Notifications">
+    <div className={`toast-stack${held ? " toast-stack-held" : ""}`} role="region" aria-label="Notifications">
       <AnimatePresence initial={false}>
       {toasts.map((t) => {
         const Icon = ICONS[t.kind];
@@ -48,6 +60,8 @@ const ToastList: React.FC = () => {
             dragSnapToOrigin
             dragElastic={0.6}
             onDragEnd={onDragEnd(t.id)}
+            onPointerEnter={() => setHoveredId(t.id)}
+            onPointerLeave={() => setHoveredId((cur) => (cur === t.id ? null : cur))}
           >
             <span className="toast-icon">
               <Icon size={18} strokeWidth={2.4} />
