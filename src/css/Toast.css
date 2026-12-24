@@ -184,8 +184,8 @@
 }
 
 /* TTL progress bar — shrinks to 0 over the auto-dismiss window so the
-   user can see how long they have. Always runs so it stays in sync with
-   the (non-pausing) dismiss timer. */
+   user can see how long they have. Holds whenever ToastList pauses the
+   dismiss timers, so the two stay in sync. */
 .toast::after {
   content: "";
   position: absolute;
@@ -195,6 +195,10 @@
   width: 100%;
   transform-origin: left center;
   animation: toast-progress var(--toast-ttl, 4500ms) linear forwards;
+}
+
+.toast-stack-held .toast::after {
+  animation-play-state: paused;
 }
 
 .toast-success::after {

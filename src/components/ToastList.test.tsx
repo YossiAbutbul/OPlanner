@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import ToastList from "./ToastList";
-import { ToastProvider, useToast } from "../context/ToastContext";
+import { ToastProvider, useToast, useToastQueue } from "../context/ToastContext";
 
 // Every environment the app runs in. The screen is what usePhoneToasts reads;
 // the window and the installed-PWA flag are set too, to prove neither one
@@ -159,6 +159,79 @@ describe("ToastList", () => {
     await waitFor(() => expect(screen.queryByText("Task added")).toBeNull());
   });
 });
+
+// The queue is what auto-dismiss empties; the node itself outlives it by an
+// exit animation, so these read the queue.
+describe("hovering a toast", () => {
+  const realMatchMedia = window.matchMedia;
+  beforeEach(() => {
+    applyEnv(ENVS[0]);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    window.matchMedia = realMatchMedia;
+  });
+
+  const mountQueue = () =>
+    render(
+      <ToastProvider>
+        <ToastList />
+        <Multi />
+        <Pusher />
+        <Queue />
+      </ToastProvider>
+    );
+  const queued = () => screen.getByTestId("queue").textContent;
+  const toastOf = (text: string) => screen.getByText(text, { selector: ".toast-msg" }).closest(".toast")!;
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+  it("stops the countdown, and finishes it once the pointer leaves", () => {
+    mountQueue();
+    fireEvent.click(screen.getByText("fire multi"));
+    wait(3000);
+
+    fireEvent.pointerEnter(toastOf("Task added"));
+    expect(document.body.querySelector(".toast-stack-held")).not.toBeNull();
+    wait(60_000);
+    expect(queued()).toBe("Task added");
+
+    fireEvent.pointerLeave(toastOf("Task added"));
+    expect(document.body.querySelector(".toast-stack-held")).toBeNull();
+    wait(1400);
+    expect(queued()).toBe("Task added");
+    wait(200);
+    expect(queued()).toBe("");
+  });
+
+  it("holds the toasts next to it too", () => {
+    mountQueue();
+    fireEvent.click(screen.getByText("fire multi"));
+    fireEvent.click(screen.getByText(TRANSIENT));
+
+    fireEvent.pointerEnter(toastOf("Task updated"));
+    wait(60_000);
+    expect(queued()).toBe("Task added,Task updated");
+  });
+
+  it("lets the rest run again when the hovered toast is closed", () => {
+    mountQueue();
+    fireEvent.click(screen.getByText("fire multi"));
+    fireEvent.click(screen.getByText(TRANSIENT));
+
+    const hovered = toastOf("Task updated");
+    fireEvent.pointerEnter(hovered);
+    // Closed under the pointer: no leave event ever comes.
+    fireEvent.click(hovered.querySelector(".toast-close")!);
+    expect(queued()).toBe("Task added");
+    wait(4600);
+    expect(queued()).toBe("");
+  });
+});
+
+const Queue: React.FC = () => (
+  <output data-testid="queue">{useToastQueue().map((t) => t.message).join(",")}</output>
+);
 
 const Multi: React.FC = () => {
   const toast = useToast();

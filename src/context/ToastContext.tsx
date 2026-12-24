@@ -30,6 +30,10 @@ export interface Toast {
 interface ToastContextValue {
   push: (kind: ToastKind, message: string, opts?: ToastOptions) => string;
   dismiss: (id: string) => void;
+  // Freeze every auto-dismiss countdown, then let each one run out the time
+  // it had left. Toasts pushed while paused start counting on resume.
+  pause: () => void;
+  resume: () => void;
   // Sugar for the common cases.
   success: (message: string, opts?: ToastOptions) => string;
   error: (message: string, opts?: ToastOptions) => string;
@@ -53,6 +57,13 @@ const MAX_TOASTS = 3;
 
 const ttlFor = (kind: ToastKind) => (kind === "error" ? ERROR_TTL_MS : TOAST_TTL_MS);
 
+// An auto-dismiss countdown. While paused it has no handle, only the time left.
+interface Countdown {
+  handle?: number;
+  startedAt: number;
+  remaining: number;
+}
+
 // Counter is sufficient — single tab, no SSR — and keeps ids deterministic
 // under strict mode's double invocation.
 let counter = 0;
@@ -73,14 +84,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => { phoneRef.current = phone; }, [phone]);
   // Auto-dismiss timers by id, so coalescing/dismiss can cancel a stale one
   // instead of letting it fire against a recycled toast.
-  const timers = useRef<Map<string, number>>(new Map());
+  const timers = useRef<Map<string, Countdown>>(new Map());
+  const paused = useRef(false);
 
   const clearTimer = useCallback((id: string) => {
-    const h = timers.current.get(id);
-    if (h !== undefined) {
-      window.clearTimeout(h);
-      timers.current.delete(id);
-    }
+    window.clearTimeout(timers.current.get(id)?.handle);
+    timers.current.delete(id);
   }, []);
 
   const dismiss = useCallback((id: string) => {
@@ -88,6 +97,31 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     clearTimer(id);
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, [clearTimer]);
+
+  const run = useCallback((id: string, remaining: number) => {
+    timers.current.set(id, {
+      handle: paused.current ? undefined : window.setTimeout(() => dismiss(id), remaining),
+      startedAt: performance.now(),
+      remaining,
+    });
+  }, [dismiss]);
+
+  const pause = useCallback(() => {
+    if (paused.current) return;
+    paused.current = true;
+    const now = performance.now();
+    timers.current.forEach((c) => {
+      window.clearTimeout(c.handle);
+      c.handle = undefined;
+      c.remaining = Math.max(0, c.remaining - (now - c.startedAt));
+    });
+  }, []);
+
+  const resume = useCallback(() => {
+    if (!paused.current) return;
+    paused.current = false;
+    timers.current.forEach((c, id) => run(id, c.remaining));
+  }, [run]);
 
   const push = useCallback((kind: ToastKind, message: string, opts?: ToastOptions) => {
     const sticky = !!opts?.sticky;
@@ -110,28 +144,30 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       return next;
     });
-    if (!sticky) timers.current.set(id, window.setTimeout(() => dismiss(id), ttlFor(kind)));
+    if (!sticky) run(id, ttlFor(kind));
     return id;
-  }, [clearTimer, dismiss]);
+  }, [clearTimer, run]);
 
   useEffect(() => {
     const map = timers.current;
     return () => {
-      map.forEach((h) => window.clearTimeout(h));
+      map.forEach((c) => window.clearTimeout(c.handle));
       map.clear();
     };
   }, []);
 
-  // push and dismiss are stable, so this is built once and never again.
+  // All of these are stable, so this is built once and never again.
   const value = useMemo<ToastContextValue>(
     () => ({
       push,
       dismiss,
+      pause,
+      resume,
       success: (m: string, o?: ToastOptions) => push("success", m, o),
       error: (m: string, o?: ToastOptions) => push("error", m, o),
       info: (m: string, o?: ToastOptions) => push("info", m, o),
     }),
-    [push, dismiss]
+    [push, dismiss, pause, resume]
   );
 
   // Dev-only debug hook: expose toast API on window so `__toast.error("x")`

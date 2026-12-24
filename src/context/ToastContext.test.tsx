@@ -53,6 +53,26 @@ describe("ToastContext", () => {
     expect(result.current.toasts.map((t) => t.message)).toEqual(["c"]);
   });
 
+  it("pause freezes every countdown and resume runs out the time left", () => {
+    const { result } = renderToast();
+
+    act(() => void result.current.api.success("a"));
+    act(() => void vi.advanceTimersByTime(3000));
+    act(() => result.current.api.pause());
+    // Pushed while paused: it waits too, with its full time ahead of it.
+    act(() => void result.current.api.success("b"));
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(result.current.toasts.map((t) => t.message)).toEqual(["a", "b"]);
+
+    act(() => result.current.api.resume());
+    act(() => void vi.advanceTimersByTime(1400));
+    expect(result.current.toasts.map((t) => t.message)).toEqual(["a", "b"]);
+    act(() => void vi.advanceTimersByTime(200));
+    expect(result.current.toasts.map((t) => t.message)).toEqual(["b"]);
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(result.current.toasts).toEqual([]);
+  });
+
   it("keeps an action on the toast", () => {
     const { result } = renderToast();
     const onClick = vi.fn();
