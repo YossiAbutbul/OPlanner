@@ -11,6 +11,10 @@ updates:
       time: "06:00"
       timezone: Asia/Jerusalem
     open-pull-requests-limit: 5
+    # Only versions that have been out for a week, so a broken or hijacked
+    # release has time to be caught. Security updates don't wait.
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore(deps)
       prefix-development: chore(deps-dev)
@@ -44,6 +48,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Asia/Jerusalem
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: chore(ci)
     groups:
