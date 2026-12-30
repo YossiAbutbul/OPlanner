@@ -4,20 +4,29 @@ name: Dependabot auto-merge
 # fixes included. GitHub merges them only once the required CI check
 # ("Lint · Test · Build") passes, so a bump that breaks the app waits for a
 # human. Majors are left alone: they need a read of the changelog.
-on: pull_request
+#
+# Every package the update brings in, indirect ones too, must have been out
+# for a week. Dependabot's own cooldown only promises that for the packages it
+# picks. A pull request that is too fresh fails here, and the daily run tries
+# it again until it's old enough. Security fixes don't wait.
+on:
+  pull_request:
+  schedule:
+    - cron: "0 5 * * *"
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   auto-merge:
     name: Enable auto-merge
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
     # The PR's author, not whoever last pushed to it: a human pushing to a
     # Dependabot branch doesn't make it auto-mergeable.
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'YossiAbutbul/OPlanner'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'YossiAbutbul/OPlanner'
 
     steps:
       - name: Read the update's metadata
@@ -26,9 +35,45 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+      # The checker comes from main; the pull request is only read as data.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Check that every new package is a week old
+        if: steps.meta.outputs.package-ecosystem == 'npm_and_yarn' && steps.meta.outputs.dependency-group != 'security'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --depth=1 origin "$HEAD_SHA"
+          git show "$HEAD_SHA:package-lock.json" > "$RUNNER_TEMP/new-lock.json"
+          node scripts/check-package-age.mjs package-lock.json "$RUNNER_TEMP/new-lock.json"
+
       - name: Auto-merge patch and minor updates
         if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh pr merge --auto --squash "$PR_URL"
+
+  retry:
+    name: Retry updates that were too fresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'schedule' && github.repository == 'YossiAbutbul/OPlanner'
+    permissions:
+      actions: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Re-run the failed checks of open Dependabot pull requests
+        run: |
+          gh pr list --app dependabot --json headRefOid --jq '.[].headRefOid' | while read -r sha; do
+            gh run list --workflow dependabot-auto-merge.yml --commit "$sha" --status failure --limit 1 \
+              --json databaseId --jq '.[].databaseId' | while read -r run; do
+              gh run rerun "$run" --failed || echo "Couldn't re-run $run"
+            done
+          done
