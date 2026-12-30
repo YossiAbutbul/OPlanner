@@ -26,17 +26,17 @@ describe("user data", () => {
       }),
     } as unknown as Firestore;
     await deleteUserData(db, "u1");
-    expect(deleted.sort()).toEqual(["agentReplyCache/u1/**", "agentUsage/u1", "agentWaitlist/u1", "appGrants of u1", "passkeys of u1", "users/u1/**"]);
+    expect(deleted.sort()).toEqual(["agentReplyCache/u1/**", "agentUsage/u1", "agentWaitlist/u1", "appChanges/u1", "appGrants of u1", "passkeys of u1", "users/u1/**"]);
   });
 
   it("collects every uid that has data, once", async () => {
-    const ids: Record<string, string[]> = { users: ["b", "a"], agentReplyCache: ["d"], agentUsage: ["a", "c"], agentWaitlist: [] };
+    const ids: Record<string, string[]> = { users: ["b", "a"], agentReplyCache: ["d"], agentUsage: ["a", "c"], agentWaitlist: [], appChanges: ["c", "f"] };
     const db = {
       collection: (c: string) => ({
         listDocuments: async () => ids[c].map((id) => ({ id })),
         select: () => ({ get: async () => ({ docs: [{ get: () => "e" }, { get: () => "a" }] }) }),
       }),
     } as unknown as Firestore;
-    expect(await uidsWithData(db)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(await uidsWithData(db)).toEqual(["a", "b", "c", "d", "e", "f"]);
   });
 });

@@ -3,19 +3,20 @@
 //
 // `Authorization: Bearer opa_...` comes from api/oauth-token.ts, after the
 // student allowed the app. The rules are in server/mcp.ts, the tools in
-// server/mcpServer.ts. Nothing here writes to the planner.
+// server/mcpServer.ts. Changes, for apps allowed to, are in server/writes.ts.
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { getAuth } from "firebase-admin/auth";
 import { admin, db, json } from "../server/firebaseAdmin.js";
 import { localNow, takeCall } from "../server/mcp.js";
 import { makeServer } from "../server/mcpServer.js";
-import { RESOURCE_METADATA, SCOPE, readAccess, tokenKey } from "../server/oauth.js";
+import { RESOURCE_METADATA, SCOPE, canWrite, readAccess, tokenKey } from "../server/oauth.js";
 import { planner } from "../server/planner.js";
 import { serviceAccount } from "../server/serviceAccount.js";
+import { writer } from "../server/writes.js";
 
 const MAX_BODY = 100_000;
 
-type Caller = { uid: string; tz: string };
+type Caller = { uid: string; tz: string; grant: string; write: boolean };
 
 // Whose planner this is, counting the call against the app's day.
 const caller = async (request: Request): Promise<Caller | Response> => {
@@ -39,7 +40,7 @@ const caller = async (request: Request): Promise<Caller | Response> => {
     if (!grant) return null;
     const used = takeCall(grant, now);
     if (used) tx.update(ref, { ...used, lastUsedAt: now });
-    return { uid: String(grant.uid), tz: String(grant.tz), allowed: !!used };
+    return { uid: String(grant.uid), tz: String(grant.tz), grant: id, write: canWrite(grant.scope), allowed: !!used };
   });
   if (!found) return unknown();
   if (!found.allowed) return json(429, { error: "Too many requests today. Try again tomorrow." });
@@ -59,8 +60,11 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const who = await caller(request);
     if (who instanceof Response) return who;
-    const now = localNow(new Date(), who.tz);
-    const handler = createMcpHandler(() => makeServer(planner(db(), who.uid, now.date), now, who.tz), {
+    const at = Date.now();
+    const now = localNow(new Date(at), who.tz);
+    const data = planner(db(), who.uid, now.date);
+    const changes = who.write ? writer(db(), who, data, now, at) : null;
+    const handler = createMcpHandler(() => makeServer(data, now, who.tz, changes), {
       maxRequestBodySize: MAX_BODY,
       onerror: (err) => console.error("MCP: request failed", err.name),
     });

@@ -4,8 +4,8 @@ rules_version = '2';
 // can read or write any document in their own subtree. Nothing else is
 // readable; no public surfaces. Server-only collections (pushSent/,
 // agentUsage/ and agentUsageMeta/ rate limits and AI spend, agentReplyCache/
-// saved Assistant replies, passkeys/, appGrants/ connected apps) have no match,
-// so clients can't read or reset them.
+// saved Assistant replies, passkeys/, appGrants/ connected apps, appChanges/
+// what those apps changed) have no match, so clients can't read or reset them.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner(uid) {

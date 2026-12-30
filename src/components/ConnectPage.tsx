@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import AuthPanel from "./AuthPanel";
+import { SettingsSwitch } from "./SettingsGroup";
 import { useAuth } from "../context/AuthContext";
 import { answerApp, ConnectError, whoIsAsking } from "../services/connectedApps";
 import { messageOf } from "../utility/settingsText";
 import "../css/Login.css";
+import "../css/Settings.css";
 import "../css/ConnectPage.css";
 
 const CAN = ["See your tasks, schedule and lectures", "See your grades, exam dates and course notes"];
 
-// Where an app such as Claude sends the student to let it read the planner:
+// Where an app such as Claude sends the student to let it use the planner:
 // /connect, with the app's request in the address.
 const ConnectPage: React.FC = () => {
   const { user, loading, logout } = useAuth();
@@ -18,6 +20,8 @@ const ConnectPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   // Nothing can be allowed here: a broken link, or an app we don't know.
   const [refused, setRefused] = useState(false);
+  // Off until the student turns it on, whatever the app asked for.
+  const [write, setWrite] = useState(false);
   const [busy, setBusy] = useState<"allow" | "deny" | null>(null);
 
   useEffect(() => {
@@ -43,7 +47,7 @@ const ConnectPage: React.FC = () => {
     setBusy(decision);
     setError(null);
     try {
-      location.replace(await answerApp(query, decision));
+      location.replace(await answerApp(query, decision, decision === "allow" && write));
     } catch (e) {
       setError(messageOf(e));
       setBusy(null);
@@ -90,9 +94,16 @@ const ConnectPage: React.FC = () => {
               ))}
               <li className="is-no">
                 <X size={17} strokeWidth={2.6} aria-hidden />
-                Can't change or delete anything
+                {write ? "Can't delete anything, or change grades, notes or exam dates" : "Can't change or delete anything"}
               </li>
             </ul>
+            <label className="connect-write">
+              <span>
+                Let it add tasks too
+                <small>And mark them done. You can undo it in Settings.</small>
+              </span>
+              <SettingsSwitch checked={write} disabled={!!busy} onChange={setWrite} />
+            </label>
             {error && (
               <p className="connect-error" role="alert">
                 {error}
@@ -106,7 +117,7 @@ const ConnectPage: React.FC = () => {
                 {busy === "allow" ? "Connecting…" : "Allow"}
               </button>
             </div>
-            <p className="connect-foot">You can disconnect it any time in Settings.</p>
+            <p className="connect-foot">You can change this or disconnect it any time in Settings.</p>
           </>
         )}
       </section>

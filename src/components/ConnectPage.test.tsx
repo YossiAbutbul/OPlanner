@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ConnectPage from "./ConnectPage";
 
@@ -38,5 +38,22 @@ describe("ConnectPage", () => {
     render(<ConnectPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent("doesn't know the app");
     expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
+  });
+
+  it("lets an app write only when the student turns it on", async () => {
+    api.whoIsAsking.mockResolvedValue({ name: "Claude" });
+    api.answerApp.mockRejectedValue(new Error("Offline"));
+    render(<ConnectPage />);
+    const allow = await screen.findByRole("button", { name: "Allow" });
+    fireEvent.click(allow);
+    await screen.findByRole("alert");
+    expect(api.answerApp).toHaveBeenLastCalledWith(expect.any(String), "allow", false);
+    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await screen.findByRole("alert");
+    expect(api.answerApp).toHaveBeenLastCalledWith(expect.any(String), "deny", false);
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await screen.findByRole("alert");
+    expect(api.answerApp).toHaveBeenLastCalledWith(expect.any(String), "allow", true);
   });
 });

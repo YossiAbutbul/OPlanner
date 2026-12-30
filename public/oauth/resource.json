@@ -2,6 +2,6 @@
   "resource": "https://oplanner-one.vercel.app/api/mcp",
   "resource_name": "OPlanner",
   "authorization_servers": ["https://oplanner-one.vercel.app"],
-  "scopes_supported": ["planner:read"],
+  "scopes_supported": ["planner:read", "planner:write"],
   "bearer_methods_supported": ["header"]
 }

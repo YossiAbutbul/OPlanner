@@ -117,6 +117,30 @@
   color: var(--label-3);
 }
 
+.connect-write {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  box-sizing: border-box;
+  border-radius: var(--radius-lg);
+  background: var(--fill);
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.connect-write small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--label-2);
+}
+
 .connect-card .connect-error {
   color: var(--danger-text);
 }

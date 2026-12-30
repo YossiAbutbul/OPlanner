@@ -655,6 +655,14 @@ a.stg-row-btn {
   min-height: 68px;
 }
 
+/* What the app above may do: under its name, not a row of its own. */
+.app-modal-body .stg-app > label.stg-row {
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0.85rem;
+  padding-left: 4.2rem;
+}
+
 .stg-app + .stg-app::before {
   content: "";
   position: absolute;

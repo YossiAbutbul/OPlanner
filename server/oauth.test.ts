@@ -9,6 +9,8 @@ import {
   RESOURCE,
   RETRY_MS,
   SCOPE,
+  WRITE_SCOPE,
+  canWrite,
   firstRefresh,
   grantOf,
   makeAccess,
@@ -20,6 +22,7 @@ import {
   spendCode,
   spendRefresh,
   tokenKey,
+  withWrite,
   type Grant,
 } from "./oauth";
 
@@ -41,6 +44,16 @@ const ask = (change: Record<string, string> = {}) => readAuthRequest(`?${new URL
 describe("what an app asks", () => {
   it("reads a good request and grants only scopes we have", () => {
     expect(ask()).toMatchObject({ ok: true, request: { app: "claude", scope: `${SCOPE} offline_access`, state: "s&1" } });
+  });
+
+  it("never takes an app's word for changing the planner", () => {
+    const r = ask({ scope: `${SCOPE} ${WRITE_SCOPE}` }) as { request: Parameters<typeof newGrant>[1] };
+    expect(r.request.scope).toBe(SCOPE);
+    expect(canWrite(newGrant("u1", r.request, "UTC", false, "c", NOW).scope)).toBe(false);
+    expect(canWrite(newGrant("u1", r.request, "UTC", true, "c", NOW).scope)).toBe(true);
+    expect(withWrite(withWrite(SCOPE, true), true)).toBe(`${SCOPE} ${WRITE_SCOPE}`);
+    expect(withWrite(withWrite(SCOPE, true), false)).toBe(SCOPE);
+    for (const bad of [undefined, null, 5, "planner:writes", "xplanner:write"]) expect(canWrite(bad)).toBe(false);
   });
 
   it("never sends anyone back to an address the app doesn't own", () => {
@@ -108,7 +121,7 @@ const setup = () => {
   const code = makeCode(id);
   const asked = ask();
   if (!asked.ok) throw new Error("bad setup");
-  const grant = newGrant("u1", asked.request, "UTC", code, NOW);
+  const grant = newGrant("u1", asked.request, "UTC", false, code, NOW);
   const trade = { code, clientId: CLAUDE.client_id, redirectUri: CLAUDE.redirect_uri, verifier: VERIFIER, resource: RESOURCE };
   return { id, grant, trade };
 };
@@ -190,7 +203,7 @@ describe("what we publish", () => {
   const read = (f: string) => JSON.parse(readFileSync(f, "utf8")) as Record<string, unknown>;
 
   it("matches the rules here", () => {
-    expect(read("public/oauth/resource.json")).toMatchObject({ resource: RESOURCE, authorization_servers: [ISSUER], scopes_supported: [SCOPE] });
+    expect(read("public/oauth/resource.json")).toMatchObject({ resource: RESOURCE, authorization_servers: [ISSUER], scopes_supported: [SCOPE, WRITE_SCOPE] });
     expect(read("public/oauth/server.json")).toMatchObject({
       issuer: ISSUER,
       authorization_endpoint: `${ISSUER}/connect`,

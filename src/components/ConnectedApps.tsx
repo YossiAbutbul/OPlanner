@@ -3,9 +3,17 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, Copy } from "lucide-react";
 import AppLogo from "./AppLogo";
 import { NoteOrError } from "./FieldLabel";
-import { SettingsGroup, SettingsRow } from "./SettingsGroup";
-import { disconnectApp, lastConnectedApps, listConnectedApps, type ConnectedApp } from "../services/connectedApps";
-import { ADDRESS, APPS, type AppSetup } from "../utility/connectedApps";
+import { SettingsGroup, SettingsRow, SettingsSwitch } from "./SettingsGroup";
+import {
+  disconnectApp,
+  lastConnectedApps,
+  letAppWrite,
+  listConnectedApps,
+  undoAppChange,
+  type AppChange,
+  type ConnectedApp,
+} from "../services/connectedApps";
+import { ADDRESS, APPS, appName, type AppSetup } from "../utility/connectedApps";
 import { SPRING_SNAPPY } from "../utility/motion";
 import { messageOf, shortDay } from "../utility/settingsText";
 
@@ -46,11 +54,73 @@ const CopyAddress: React.FC = () => {
 const CLOSED = { height: 0, opacity: 0, overflow: "hidden" };
 const OPEN = { height: "auto", opacity: 1, overflow: "hidden" };
 
-// Settings > Connected apps: every app that can read the planner, connected
+const SHOWN = 5;
+const DID = { added: "Added", done: "Marked done", reopened: "Marked not done" };
+
+// What the apps changed lately, each with a way back.
+const RecentChanges: React.FC<{ changes: AppChange[]; onUndone: (id: string) => void }> = ({ changes, onUndone }) => {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+
+  const undo = async (id: string) => {
+    setBusy(id);
+    setError(null);
+    try {
+      await undoAppChange(id);
+      onUndone(id);
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (!changes.length && !error) return null;
+  return (
+    <SettingsGroup title="Recent changes" note={<NoteOrError error={error}>Changes can be undone for a week.</NoteOrError>}>
+      {(all ? changes : changes.slice(0, SHOWN)).map((c) => (
+        <SettingsRow
+          key={c.id}
+          title={<bdi>{c.names.length === 1 ? c.names[0] : `${c.names.length} tasks`}</bdi>}
+          sub={
+            <>
+              {DID[c.kind]} by {appName(c.app) ?? "an app"}, {shortDay(c.at)}
+              {c.course && (
+                <>
+                  {" · "}
+                  <bdi>{c.course}</bdi>
+                </>
+              )}
+            </>
+          }
+        >
+          <button
+            type="button"
+            className="stg-btn"
+            onClick={() => void undo(c.id)}
+            disabled={busy !== null}
+            aria-label={`Undo: ${DID[c.kind]} ${c.names.join(", ")}`}
+          >
+            {busy === c.id ? "Undoing…" : "Undo"}
+          </button>
+        </SettingsRow>
+      ))}
+      {!all && changes.length > SHOWN && (
+        <button type="button" className="stg-row stg-row-btn" onClick={() => setAll(true)}>
+          Show all {changes.length}
+        </button>
+      )}
+    </SettingsGroup>
+  );
+};
+
+// Settings > Connected apps: every app that can use the planner, connected
 // or not, in one list.
 const ConnectedApps: React.FC = () => {
   // Starts from what was true last time. Null: never loaded on this device.
   const [connected, setConnected] = useState<ConnectedApp[] | null>(lastConnectedApps);
+  const [changes, setChanges] = useState<AppChange[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The app whose steps, or whose "are you sure", is showing.
@@ -63,7 +133,8 @@ const ConnectedApps: React.FC = () => {
       listConnectedApps()
         .then((list) => {
           if (gone) return;
-          setConnected(list);
+          setConnected(list.apps);
+          setChanges(list.changes);
           setError(null);
         })
         .catch((e: unknown) => !gone && setError(messageOf(e)));
@@ -84,6 +155,21 @@ const ConnectedApps: React.FC = () => {
       setConnected((list) => (list ?? []).filter((c) => c.id !== id));
       setOpen(null);
     } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const allowWrite = async (id: string, write: boolean) => {
+    const show = (on: boolean) => setConnected((list) => (list ?? []).map((c) => (c.id === id ? { ...c, write: on } : c)));
+    setBusy(true);
+    setError(null);
+    show(write);
+    try {
+      await letAppWrite(id, write);
+    } catch (e) {
+      show(!write);
       setError(messageOf(e));
     } finally {
       setBusy(false);
@@ -129,54 +215,67 @@ const ConnectedApps: React.FC = () => {
   };
 
   return (
-    <SettingsGroup
-      note={
-        <NoteOrError error={error}>
-          They can read your planner, grades and notes included, but not change it.
-        </NoteOrError>
-      }
-    >
-      {APPS.map((app) => {
-        const connection = connected?.find((c) => c.app === app.id);
-        return (
-          <div key={app.id} className="stg-app">
-            <SettingsRow
-              icon={<AppLogo id={app.id} />}
-              title={app.name}
-              sub={
-                connection && (
-                  <span className="stg-connected">
-                    {connection.lastUsedAt
-                      ? `Connected, last used ${shortDay(connection.lastUsedAt)}`
-                      : `Connected ${shortDay(connection.createdAt)}`}
-                  </span>
-                )
-              }
-            >
-              {action(app, connection)}
-            </SettingsRow>
-            <AnimatePresence initial={false}>
-              {!connection && open === app.id && (
-                <motion.div initial={CLOSED} animate={OPEN} exit={CLOSED} transition={transition}>
-                  {app.needs && <p className="stg-needs">{app.needs}</p>}
-                  <ol className="stg-steps">
-                    {app.paste && <CopyAddress />}
-                    {app.steps.map((step) => (
-                      <li key={step}>
-                        <span>{step}</span>
-                      </li>
-                    ))}
-                  </ol>
-                  <a className="stg-btn is-primary stg-open" href={app.open} target="_blank" rel="noopener noreferrer">
-                    Open {app.name}
-                  </a>
-                </motion.div>
+    <>
+      <SettingsGroup
+        note={
+          <NoteOrError error={error}>
+            They can read your planner, grades and notes included. They can never delete anything, or change your grades,
+            notes or exam dates.
+          </NoteOrError>
+        }
+      >
+        {APPS.map((app) => {
+          const connection = connected?.find((c) => c.app === app.id);
+          return (
+            <div key={app.id} className="stg-app">
+              <SettingsRow
+                icon={<AppLogo id={app.id} />}
+                title={app.name}
+                sub={
+                  connection && (
+                    <span className="stg-connected">
+                      {connection.lastUsedAt
+                        ? `Connected, last used ${shortDay(connection.lastUsedAt)}`
+                        : `Connected ${shortDay(connection.createdAt)}`}
+                    </span>
+                  )
+                }
+              >
+                {action(app, connection)}
+              </SettingsRow>
+              {connection && (
+                <SettingsRow asLabel title="Can add tasks" sub="And mark them done" disabled={busy}>
+                  <SettingsSwitch
+                    checked={connection.write === true}
+                    disabled={busy}
+                    onChange={(on) => void allowWrite(connection.id, on)}
+                  />
+                </SettingsRow>
               )}
-            </AnimatePresence>
-          </div>
-        );
-      })}
-    </SettingsGroup>
+              <AnimatePresence initial={false}>
+                {!connection && open === app.id && (
+                  <motion.div initial={CLOSED} animate={OPEN} exit={CLOSED} transition={transition}>
+                    {app.needs && <p className="stg-needs">{app.needs}</p>}
+                    <ol className="stg-steps">
+                      {app.paste && <CopyAddress />}
+                      {app.steps.map((step) => (
+                        <li key={step}>
+                          <span>{step}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    <a className="stg-btn is-primary stg-open" href={app.open} target="_blank" rel="noopener noreferrer">
+                      Open {app.name}
+                    </a>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        })}
+      </SettingsGroup>
+      <RecentChanges changes={changes} onUndone={(id) => setChanges((list) => list.filter((c) => c.id !== id))} />
+    </>
   );
 };
 

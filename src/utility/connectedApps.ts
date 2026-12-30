@@ -14,6 +14,8 @@ export interface AppSetup {
   steps: string[];
 }
 
+export const appName = (id: string | undefined): string | null => APPS.find((a) => a.id === id)?.name ?? null;
+
 export const APPS: AppSetup[] = [
   {
     id: "claude",
