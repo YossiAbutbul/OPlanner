@@ -29,15 +29,15 @@ const StoppedAt: React.FC<{ value: string; onCommit: (v: string) => void }> = ({
     if (next !== value) onCommit(next);
   };
   return (
-    <label className="lec-stop">
+    <label className="lec-btn lec-stop">
       <span>Stopped at</span>
       <input
         type="text"
         value={draft}
         placeholder="0:00"
         maxLength={9}
-        // As wide as its text, so it reads as part of the line.
-        style={{ width: `calc(${Math.max(4, draft.length)}ch + 0.8rem)` }}
+        // As wide as its text, so the two read as one.
+        style={{ width: `${Math.max(4, draft.length)}ch` }}
         autoComplete="off"
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -112,19 +112,21 @@ const LectureCard: React.FC<Props> = ({ activeTab, lectures, finalDate, onSave, 
               {/* Most names carry their number already. */}
               {!/\d/.test(next.name) && <span>Lecture {p.nextNumber}</span>}
               <span>{isBehind(next) ? "Given" : "On"} {shortDate(next.dueDate)}</span>
-              <StoppedAt
-                key={next.id}
-                value={next.stoppedAt ?? ""}
-                onCommit={(stoppedAt) => onSave([{ ...markWatched(next, false), stoppedAt }])}
-              />
             </div>
           )}
         </div>
         {next && (
-          <button type="button" className="lec-btn lec-done-btn" onClick={() => onSave([markWatched(next, true)])}>
-            <Check size={14} aria-hidden="true" />
-            Mark watched
-          </button>
+          <div className="lec-now-actions">
+            <button type="button" className="lec-btn" onClick={() => onSave([markWatched(next, true)])}>
+              <Check size={14} aria-hidden="true" />
+              Mark watched
+            </button>
+            <StoppedAt
+              key={next.id}
+              value={next.stoppedAt ?? ""}
+              onCommit={(stoppedAt) => onSave([{ ...markWatched(next, false), stoppedAt }])}
+            />
+          </div>
         )}
         {/* Where the card is narrow, the question below waits behind this. */}
         {place && (

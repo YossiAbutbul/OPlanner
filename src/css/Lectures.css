@@ -111,39 +111,35 @@ button.lec-now-name:hover bdi { text-decoration: underline; text-underline-offse
   color: var(--label-3);
 }
 
-.lec-stop {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
+.lec-now-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
-/* Text until it's pointed at or typed in. */
+/* Looks like the button beside it; pressing anywhere on it types the time. */
+.lec-stop { cursor: text; }
+.lec-stop:active { transform: none; }
+.lec-stop:focus-within { box-shadow: inset 0 0 0 2px var(--color-accent); }
+
 .lec-stop input {
-  height: 26px;
-  box-sizing: border-box;
-  padding: 0 0.4rem;
+  box-sizing: content-box;
+  padding: 0;
   border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  font-family: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
+  background: none;
+  outline: none;
+  font: inherit;
   font-variant-numeric: tabular-nums;
   color: var(--label);
-  cursor: text;
-  transition: background-color var(--dur-1) var(--ease-out);
 }
 
-.lec-stop input::placeholder { font-weight: 400; color: var(--label-3); }
-.lec-stop input:placeholder-shown,
-.lec-stop input:hover,
-.lec-stop input:focus { background: var(--fill-2); }
+.lec-stop input::placeholder { color: var(--label-3); }
 
 .lec-place-menu { display: none; }
 
 @container (max-width: 440px) {
   .lec-now { row-gap: 0.7rem; align-items: start; }
-  .lec-done-btn { grid-area: 2 / 1 / auto / -1; justify-self: start; }
+  .lec-now-actions { grid-area: 2 / 1 / auto / -1; }
   .lec-place-menu { display: block; margin: -0.3rem -0.5rem 0 0; }
   .lec-card > .lec-place { display: none; }
 }
@@ -430,6 +426,11 @@ button.lec-now-name:hover bdi { text-decoration: underline; text-underline-offse
 @media (max-width: 600px) {
   .lec-card { padding: 1rem; }
   .lec-row, .lec-list-head { padding-inline: 1rem; }
+  /* All of them on one row, as wide as the card. */
+  .lec-list-actions { flex: 1 0 100%; }
+  .lec-list-actions .lec-btn { flex: 1 0 auto; padding-inline: 0.4rem; }
+  .lec-list-actions .lec-btn > span { text-transform: capitalize; }
+  .lec-wide { display: none; }
   /* Name on its own line, date and state under it. */
   .lec-row-main {
     display: grid;
@@ -441,8 +442,7 @@ button.lec-now-name:hover bdi { text-decoration: underline; text-underline-offse
   .lec-row-name { grid-column: 2 / -1; text-align: left; }
   .lec-row-date { grid-area: 2 / 2; margin: 0; }
   .lec-row-tag { grid-area: 2 / 3; justify-self: start; align-self: center; }
-  .lec-done-btn { min-height: 38px; }
-  .lec-stop input { height: 34px; }
+  .lec-now-actions .lec-btn { min-height: 38px; }
   .lec-days button { min-height: 40px; }
 }
 

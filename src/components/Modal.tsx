@@ -9,6 +9,7 @@ import {
 } from "framer-motion";
 import { ChevronLeft, X } from "lucide-react";
 import { SPRING_DEFAULT, SPRING_SHEET, project } from "../utility/motion";
+import { useBackLayer } from "../hooks/useBackButton";
 import "../css/Modal.css";
 
 const SHEET_QUERY = "(max-width: 480px)";
@@ -60,6 +61,8 @@ const Modal: React.FC<ModalProps> = ({
   useEffect(() => {
     onBackRef.current = onBack;
   });
+
+  useBackLayer(isOpen, onBack ?? onClose);
 
   // Escape closes, Tab traps focus inside the modal.
   useEffect(() => {

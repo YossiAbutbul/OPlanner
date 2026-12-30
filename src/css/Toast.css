@@ -8,8 +8,8 @@
   /* The sidebar's width var is its content box: add its side padding
      (0.85rem each) and 1px border to clear its real edge. */
   right: calc(var(--rsidebar-w) + 1.7rem + 1px + 0.6rem);
-  /* Toasts sit on this bottom edge, the newest in front and the older ones
-     behind it (ToastList.tsx places them). */
+  /* Toasts sit on this bottom edge. The newest shows, and the others open
+     above it (ToastList.tsx places them). */
   z-index: var(--z-toast);
   width: 340px;
   max-width: calc(100vw - var(--rsidebar-w) - 3.55rem - 1px);
@@ -29,10 +29,6 @@
   bottom: 0;
   left: 0;
   width: 100%;
-  /* One size for all: a title and two lines (STEP in ToastList.tsx). */
-  height: 84px;
-  /* Shrinking older toasts toward the top keeps the edge they show even. */
-  transform-origin: top center;
   touch-action: pan-y;
 }
 
@@ -42,223 +38,192 @@
   content: "";
   position: absolute;
   inset: 100% 0 auto;
-  height: 10px;
+  height: 8px;
 }
 
-.toast-body {
-  height: 100%;
-  box-sizing: border-box;
-  display: grid;
-  /* Icon, message, then only the controls that exist (action, close), so
-     the close button always sits at the trailing edge with no empty
-     column (and its gap) after it. */
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-auto-flow: column;
-  grid-auto-columns: auto;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0 0.6rem 0 0.85rem;
-  transition: opacity var(--dur-1) var(--ease-out);
-}
-
-/* Behind the front toast only the card's edge shows, not its text. */
-.toast-behind .toast-body,
-.toast-behind .toast-card::after {
-  opacity: 0;
-}
-
+/* A dark material floating over the page, in both themes: what is under it
+   comes through blurred, and light catches its top edge. Its colors are its
+   own, since the page's would follow the theme. */
 .toast-card {
-  position: relative;
-  height: 100%;
-  box-sizing: border-box;
-  /* Dark in both themes, like the sidebars: the dark theme's own colors. */
   color-scheme: dark;
-  --surface: #1a1b1e;
-  --border: rgba(255, 255, 255, 0.13);
-  --label: #f2f2f4;
-  --label-3: #9a9ca3;
-  --fill-2: rgba(255, 255, 255, 0.085);
-  --accent-text: #3ddc78;
-  --danger-text: #ff7a7a;
-  --toast-info: #7aa7ff;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  transition: box-shadow var(--dur-1) var(--ease-out);
-  font-size: var(--text-sm);
-  letter-spacing: var(--tracking-body);
-  line-height: 1.35;
-  color: var(--label);
+  --toast-bg: rgba(30, 31, 36, 0.84);
+  --toast-edge: rgba(255, 255, 255, 0.1);
+  --label: #ffffff;
+  --label-3: rgba(255, 255, 255, 0.68);
+  --fill-2: rgba(255, 255, 255, 0.14);
+  height: 100%;
+  background: var(--toast-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px var(--toast-edge),
+    0 2px 6px rgba(0, 0, 0, 0.14),
+    0 14px 36px rgba(0, 0, 0, 0.26);
   overflow: hidden;
 }
 
-/* Only the front one casts a shadow: three would add up to a dark smudge. */
-.toast-behind .toast-card {
-  box-shadow: none;
+/* On a dark page it is the lightest surface instead of the darkest. */
+[data-theme="dark"] .toast-card {
+  --toast-bg: rgba(58, 60, 68, 0.84);
+  --toast-edge: rgba(255, 255, 255, 0.14);
 }
 
-/* Icon in a colored, soft-tinted circle so the kind reads instantly. */
-.toast-icon {
-  width: 32px;
-  height: 32px;
-  display: inline-flex;
+/* Waiting out of sight behind the front one. */
+.toast-behind { pointer-events: none; }
+
+/* How many more there are, on the front one's corner. */
+.toast-more {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--on-accent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+
+.toast-more.is-off { opacity: 0; }
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .toast-card {
+    --toast-bg: #1e1f24;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-theme="dark"] .toast-card { --toast-bg: #3a3c44; }
+}
+
+@media (prefers-contrast: more) {
+  .toast-card { --toast-edge: #fff; }
+}
+
+.toast-body {
+  box-sizing: border-box;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.7rem;
+  /* A title alone is as tall as a title with a line under it. */
+  min-height: 62px;
+  padding: 0.5rem 0.6rem 0.5rem 0.85rem;
+}
+
+.toast-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  flex-shrink: 0;
+  font-size: var(--text-xs);
+  font-weight: 750;
+  line-height: 1;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.24);
 }
 
-.toast-success .toast-icon {
-  color: var(--accent-text);
-  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-}
-.toast-error .toast-icon {
-  color: var(--danger-text);
-  background: color-mix(in srgb, var(--danger) 14%, transparent);
-}
-.toast-info .toast-icon {
-  color: var(--toast-info);
-  background: color-mix(in srgb, var(--toast-info) 14%, transparent);
-}
+.toast-mark svg { display: block; }
+.toast-success .toast-mark { background: var(--color-accent); color: var(--on-accent); }
+.toast-error .toast-mark { background: #e5484d; }
 
-/* Message and its optional second line share one column, so the icon and
-   the controls stay centred against the pair. */
 .toast-text {
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  /* Hebrew too starts next to the mark, not at the far edge. */
+  align-items: flex-start;
   gap: 0.1rem;
-  padding-right: 0.25rem;
 }
 
-.toast-msg {
-  min-width: 0;
-  font-weight: 500;
-  color: var(--label);
-}
-
-/* Context under the message — what the toast is about, or what happens
-   next if it carries an action. */
-.toast-desc {
-  min-width: 0;
-  font-size: var(--text-xs);
-  line-height: 1.3;
-  color: var(--label-3);
-}
-
-/* Clamped to three lines in all, however the text is split. */
 .toast-msg,
 .toast-desc {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
 
-.toast-text-alone .toast-msg {
-  -webkit-line-clamp: 3;
+.toast-msg {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: var(--tracking-body);
+  color: var(--label);
 }
 
-.toast-text:not(.toast-text-lines) .toast-desc {
-  -webkit-line-clamp: 2;
+.toast-desc {
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--label-3);
 }
 
-/* Action button — primary accent, e.g. "Reload" on the update prompt. */
+/* Quiet for "Undo"; filled on a prompt that waits for an answer. */
 .toast-action {
-  flex-shrink: 0;
-  padding: 0.4rem 0.8rem;
-  background: var(--color-accent);
-  color: #fff;
+  flex: none;
+  min-height: 30px;
+  padding: 0 0.75rem;
   border: none;
-  border-radius: var(--radius-button);
-  font-family: inherit;
+  border-radius: var(--radius-button-sm);
+  background: var(--fill-2);
+  color: var(--label);
+  font: inherit;
   font-size: var(--text-sm);
   font-weight: 650;
   cursor: pointer;
   transition: background-color var(--dur-1) var(--ease-out), transform var(--dur-press) var(--ease-out);
 }
 
-.toast-action:hover {
-  background: var(--color-accent-hover);
+.toast-sticky .toast-action {
+  background: var(--color-accent);
+  color: var(--on-accent);
 }
 
-.toast-action:active {
-  transform: scale(var(--press-scale));
-  background: var(--color-accent-active);
-}
+.toast-action:active { transform: scale(var(--press-scale)); }
 
-.toast-action:focus-visible {
-  outline: 2px solid var(--label);
-  outline-offset: 2px;
-}
-
-/* Sticky toasts have no auto-dismiss, so hide the TTL countdown bar. */
-.toast-sticky .toast-card::after {
-  display: none;
-}
-
-/* Dismiss button — neutral chrome that brightens on hover. */
 .toast-close {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--label-3);
+  flex: none;
   width: 26px;
   height: 26px;
+  display: grid;
+  place-items: center;
   padding: 0;
-  border-radius: var(--radius-md);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--label-3);
+  cursor: pointer;
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
 }
 
-.toast-close:hover {
-  background: var(--fill-2);
-  color: var(--label);
-}
-
+.toast-action:focus-visible,
 .toast-close:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-/* TTL progress bar — shrinks to 0 over the auto-dismiss window so the
-   user can see how long they have. Holds whenever ToastList pauses the
-   dismiss timers, so the two stay in sync. */
-.toast-card::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 2px;
-  width: 100%;
-  transform-origin: left center;
-  animation: toast-progress var(--toast-ttl, 4500ms) linear forwards;
-}
-
-.toast-stack-held .toast-card::after {
-  animation-play-state: paused;
-}
-
-.toast-success .toast-card::after {
-  background: linear-gradient(to right, var(--color-accent), #4ade80);
-}
-.toast-error .toast-card::after {
-  background: linear-gradient(to right, #d23030, #f87171);
-}
-.toast-info .toast-card::after {
-  background: linear-gradient(to right, #3498db, #60a5fa);
-}
-
-/* Keyframes */
-
-@keyframes toast-progress {
-  from { transform: scaleX(1); }
-  to   { transform: scaleX(0); }
+/* With a mouse, closing shows up once the pointer is on the toast. Next to
+   an action it stays, or it would leave a hole there. */
+@media (hover: hover) and (pointer: fine) {
+  .toast:not(:hover, :focus-within) .toast-text + .toast-close { opacity: 0; }
+  .toast-close:hover { background: var(--fill-2); color: var(--label); }
+  .toast-action:hover { filter: brightness(1.1); }
 }
 
 /* Phone: full-width edge-to-edge, smaller padding. */
@@ -270,10 +235,6 @@
     left: 0.6rem;
     width: auto;
     max-width: none;
-  }
-  .toast-icon {
-    width: 28px;
-    height: 28px;
   }
 }
 

@@ -16,6 +16,7 @@ import { useCourseLink } from "./hooks/useCourseLink";
 import { useOfflineToast } from "./hooks/useOfflineToast";
 import { useEdgeSwipe } from "./hooks/useEdgeSwipe";
 import { usePwaMobile } from "./hooks/usePwaMobile";
+import { useBackButton, useBackLayer } from "./hooks/useBackButton";
 import { useReminders } from "./hooks/useReminders";
 import type { CourseInfo } from "./types/models";
 import { addCourse } from "./utility/initializeDatabase";
@@ -55,6 +56,9 @@ const App: React.FC = () => {
     onCloseRight: () => setMobileRightOpen(false),
   });
 
+  useBackLayer(mobileNavOpen, () => setMobileNavOpen(false));
+  useBackLayer(mobileRightOpen, () => setMobileRightOpen(false));
+
   const bustHomeworkCache = useCallback(
     async (year: number, semester: string, course: string) => {
       await fetchHomework(year, semester, course, true);
@@ -64,6 +68,13 @@ const App: React.FC = () => {
 
   const tree = useYearTree(user, bustHomeworkCache);
   const sel = useSelection(user, tree.years);
+
+  useBackButton(() => {
+    if (pomodoroOpen) setPomodoroOpen(false);
+    else if (sel.selectedCourse) sel.setSelectedCourse(null);
+    else return false;
+    return true;
+  });
 
   // Desktop reminder engine: scans the selected semester for upcoming exams
   // and tasks, firing OS notifications while the app is open.

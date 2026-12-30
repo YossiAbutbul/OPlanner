@@ -358,8 +358,9 @@
 
 /* iPhones zoom the whole page into any field with smaller text. */
 @media (max-width: 600px) {
-  /* Names in the grade table only while typing: they barely fit as it is. */
-  input:not([type="checkbox"]):not([type="radio"]):not(.gp-name:not(:focus)),
+  /* Names in the grade table only while typing: they barely fit as it is.
+     So does the time in "Stopped at", to match its words. */
+  input:not([type="checkbox"]):not([type="radio"]):not(.gp-name:not(:focus)):not(.lec-stop input:not(:focus)),
   textarea,
   .ProseMirror { font-size: 16px !important; }
 }
@@ -437,7 +438,7 @@ select:focus-visible {
 /* Touch devices: 16px minimum in text fields so iOS doesn't zoom the page
    on focus (jarring in the installed PWA). */
 @media (pointer: coarse) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(.lec-stop input:not(:focus)),
   textarea,
   select {
     font-size: max(16px, 1em) !important;

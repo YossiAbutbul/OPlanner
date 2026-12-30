@@ -12,11 +12,13 @@ import DeleteModal from "./DeleteModal";
 const HomeworkModal = lazy(() => import("./HomeworkModal"));
 import OverviewStats from "./SemesterOverview/OverviewStats";
 import CoursesPanel from "./SemesterOverview/CoursesPanel";
+import RemindersCard from "./SemesterOverview/RemindersCard";
 import FinalsCountdown from "./SemesterOverview/FinalsCountdown";
 import AddCourseModal from "./SemesterOverview/AddCourseModal";
 import OverviewSkeleton from "./SemesterOverview/OverviewSkeleton";
 import { useSemesterStats } from "../hooks/useSemesterStats";
 import { isLecture } from "../utility/lectures";
+import { toIso } from "../utility/dayCalendar";
 import type { CourseInfo, HomeworkEntry, LectureFields, LinkedCourse } from "../types/models";
 import { BookPlus, Download } from "lucide-react";
 import "../css/SemesterOverview.css";
@@ -236,6 +238,29 @@ const SemesterOverview: React.FC<Props> = ({
 
   const isEmpty = courses.length === 0;
 
+  // Reminders are the tasks with no course.
+  const reminders = allTasks.filter((t) => t.course === "reminders");
+  const remindersCard = (visit?: number) => (
+    <RemindersCard
+      key={`${year}|${semesterKey}`}
+      reminders={reminders}
+      visit={visit}
+      onOpen={(t) => {
+        setTaskEditTask(t);
+        setTaskModalOpen(true);
+      }}
+      onSetDone={(t, done) =>
+        void addHomework(
+          t.id, t.name, t.dueDate, done ? "COMPLETED" : "PENDING", t.year, t.semester, t.course,
+          t.ignoreOverdue, undefined, t.startTime, t.endTime, t.notes, t.color
+        )
+      }
+      onAdd={(name) =>
+        void addHomework(null, name, toIso(new Date()), "PENDING", year, semesterKey, "reminders", false, undefined, "07:00", "23:00")
+      }
+    />
+  );
+
   return (
     <div className="overview">
       <header className="overview-header">
@@ -360,6 +385,12 @@ const SemesterOverview: React.FC<Props> = ({
               </button>
             </div>
             <p className="ov-setup-foot">You can add, rename or remove courses anytime.</p>
+            {reminders.length > 0 && (
+              <div className="ov-setup-reminders">
+                <h3>Reminders</h3>
+                {remindersCard()}
+              </div>
+            )}
           </div>
         </section>
       ) : !loaded ? (
@@ -419,6 +450,8 @@ const SemesterOverview: React.FC<Props> = ({
                 byCourse={byCourse}
                 courses={courses}
                 onSelectCourse={onSelectCourse}
+                reminders={remindersCard}
+                dueReminders={reminders.filter((t) => t.status !== "COMPLETED" && t.dueDate <= toIso(new Date())).length}
               />
               <FinalsCountdown
                 courses={[

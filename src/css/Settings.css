@@ -206,6 +206,7 @@
 .is-narrow .stg-me .stg-avatar {
   width: 48px;
   height: 48px;
+  font-size: 1.0625rem;
 }
 
 .is-narrow .stg-me-text span {
