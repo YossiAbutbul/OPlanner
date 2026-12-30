@@ -9,6 +9,7 @@ import { useCourseMeta } from "../hooks/useCourseMeta";
 import { useToast } from "../context/ToastContext";
 import { MAX_EXAM_COLUMNS, MAX_EXAM_ROWS, MAX_EXAM_LABEL_LEN } from "../services/courseMeta";
 import type { CourseTab, ExamColumn, ExamRow, ExamTable } from "../types/models";
+import { isCoarsePointer } from "../utility/pointer";
 import "../css/ExamsPanel.css";
 
 interface Props {
@@ -23,13 +24,6 @@ const Q_COL_MIN = 80;
 // Empty placeholder before the user runs setup — nothing is rendered/persisted
 // until they create the grid via the setup modal.
 const emptyTable = (): ExamTable => ({ columns: [], rows: [] });
-
-// Touch devices: auto-opening the new row's name input pops the keyboard and
-// scrolls unexpectedly. Let the user tap the cell they want instead.
-const isCoarsePointer = (): boolean =>
-  typeof window !== "undefined" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia("(pointer: coarse)").matches;
 
 // Append " (2)", " (3)"… until the label is free. Keeps exam rows uniquely named.
 const uniqueLabel = (base: string, taken: Set<string>): string => {
