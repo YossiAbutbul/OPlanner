@@ -4,7 +4,7 @@ import { Check, Copy } from "lucide-react";
 import AppLogo from "./AppLogo";
 import { NoteOrError } from "./FieldLabel";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
-import { disconnectApp, listConnectedApps, type ConnectedApp } from "../services/connectedApps";
+import { disconnectApp, lastConnectedApps, listConnectedApps, type ConnectedApp } from "../services/connectedApps";
 import { ADDRESS, APPS, type AppSetup } from "../utility/connectedApps";
 import { SPRING_SNAPPY } from "../utility/motion";
 import { messageOf, shortDay } from "../utility/settingsText";
@@ -49,8 +49,8 @@ const OPEN = { height: "auto", opacity: 1, overflow: "hidden" };
 // Settings > Connected apps: every app that can read the planner, connected
 // or not, in one list.
 const ConnectedApps: React.FC = () => {
-  // Null until the list has loaded.
-  const [connected, setConnected] = useState<ConnectedApp[] | null>(null);
+  // Starts from what was true last time. Null: never loaded on this device.
+  const [connected, setConnected] = useState<ConnectedApp[] | null>(lastConnectedApps);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The app whose steps, or whose "are you sure", is showing.
@@ -91,8 +91,14 @@ const ConnectedApps: React.FC = () => {
   };
 
   const action = (app: AppSetup, connection?: ConnectedApp) => {
-    // Not known yet: no button, rather than one that changes.
-    if (!connected && !error) return null;
+    // Not known yet: the button is in place, and wakes up with the answer.
+    if (!connected && !error) {
+      return (
+        <button type="button" className="stg-btn is-primary" disabled aria-label={`Connect ${app.name}`}>
+          Connect
+        </button>
+      );
+    }
     if (connection) {
       return open === app.id ? (
         <span className="stg-actions">
@@ -109,7 +115,7 @@ const ConnectedApps: React.FC = () => {
         </button>
       );
     }
-    return app.steps ? (
+    return (
       <button
         type="button"
         className={`stg-btn${open === app.id ? "" : " is-primary"}`}
@@ -119,16 +125,6 @@ const ConnectedApps: React.FC = () => {
       >
         {open === app.id ? "Cancel" : "Connect"}
       </button>
-    ) : (
-      <a
-        className="stg-btn is-primary"
-        href={app.open}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`Connect ${app.name}`}
-      >
-        Connect
-      </a>
     );
   };
 
@@ -148,37 +144,32 @@ const ConnectedApps: React.FC = () => {
               icon={<AppLogo id={app.id} />}
               title={app.name}
               sub={
-                connection ? (
+                connection && (
                   <span className="stg-connected">
                     {connection.lastUsedAt
                       ? `Connected, last used ${shortDay(connection.lastUsedAt)}`
                       : `Connected ${shortDay(connection.createdAt)}`}
                   </span>
-                ) : (
-                  app.about
                 )
               }
             >
               {action(app, connection)}
             </SettingsRow>
             <AnimatePresence initial={false}>
-              {app.steps && !connection && open === app.id && (
+              {!connection && open === app.id && (
                 <motion.div initial={CLOSED} animate={OPEN} exit={CLOSED} transition={transition}>
+                  {app.needs && <p className="stg-needs">{app.needs}</p>}
                   <ol className="stg-steps">
-                    <CopyAddress />
-                    <li>
-                      <span>{app.steps}</span>
-                      <a
-                        className="stg-btn is-primary"
-                        href={app.open}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${app.name}`}
-                      >
-                        Open
-                      </a>
-                    </li>
+                    {app.paste && <CopyAddress />}
+                    {app.steps.map((step) => (
+                      <li key={step}>
+                        <span>{step}</span>
+                      </li>
+                    ))}
                   </ol>
+                  <a className="stg-btn is-primary stg-open" href={app.open} target="_blank" rel="noopener noreferrer">
+                    Open {app.name}
+                  </a>
                 </motion.div>
               )}
             </AnimatePresence>
