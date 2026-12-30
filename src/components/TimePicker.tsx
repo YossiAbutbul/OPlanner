@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import FieldLabel, { fieldProps } from "./FieldLabel";
 import { usePopover } from "../hooks/usePopover";
+import { isCoarsePointer } from "../utility/pointer";
 import "../css/TimePicker.css";
 
 interface Props {
@@ -208,7 +209,7 @@ const TimePicker: React.FC<Props> = ({ value, onChange, label, id, error, disabl
               onKeyDown={onDraftKey}
               placeholder="HH:mm"
               maxLength={5}
-              autoFocus
+              autoFocus={!isCoarsePointer()}
             />
             <button
               type="button"

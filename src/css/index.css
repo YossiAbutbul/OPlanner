@@ -349,15 +349,20 @@
 :root {
   --kb: 0px;
   --vvt: 0px;
-  --kb-move: 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root { --kb-move: 0ms; }
+/* Room kept at the end of a scroller while its content slides back down. */
+[data-kb-hold] { overflow-anchor: none; }
+:is(.main-content, .ne-editor, .lp, .connect)[data-kb-hold]::after,
+.app-modal[data-kb-hold] > .app-modal-body::after {
+  content: "";
+  display: block;
+  flex: none;
+  height: var(--kb-hold);
 }
 
 /* Some air between the field in use and the keyboard. */
-:root[data-keyboard] :is(input, textarea) { scroll-margin-block: 1.25rem; }
+:root[data-keyboard] :is(input, textarea, .ne-collapsed) { scroll-margin-block: 1.25rem; }
 
 /* iPhones zoom the whole page into any field with smaller text. */
 @media (max-width: 600px) {

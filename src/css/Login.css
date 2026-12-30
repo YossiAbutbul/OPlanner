@@ -32,6 +32,9 @@
   color-scheme: light;
 }
 
+/* Ends above a phone's keyboard, so the email and password can scroll up. */
+:root[data-keyboard] :is(.lp, .connect) { height: calc(100svh - var(--kb)); }
+
 /* Depth from light and perspective: a pool of light from above that falls
    off into warmer edges, the planner grid laid as a floor receding to a
    horizon, and a hint of paper grain. */

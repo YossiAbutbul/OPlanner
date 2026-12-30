@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { watchKeyboard } from "./keyboard";
+import { KEYBOARD_MOVED, visibleBottom, watchKeyboard } from "./keyboard";
 
 const kb = () => document.documentElement.style.getPropertyValue("--kb");
 
@@ -50,6 +50,46 @@ describe("watchKeyboard", () => {
     expect(animate).toHaveBeenCalledWith({ translate: ["0 340px", "0 0"] }, expect.anything());
     show(800);
     expect(animate).toHaveBeenLastCalledWith({ translate: ["0 -340px", "0 0"] }, expect.anything());
+  });
+
+  it("brings notes inside a form into view as a whole box", () => {
+    document.body.innerHTML = "<div class='ne-collapsed'><div contenteditable tabindex='0'></div></div>";
+    const [box, field] = [...document.querySelectorAll<HTMLElement>("div")];
+    Object.defineProperty(field, "isContentEditable", { value: true });
+    field.focus();
+    show(460);
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([box]);
+  });
+
+  it("tells popovers, which end above the keyboard", () => {
+    const moved = vi.fn(() => visibleBottom());
+    window.addEventListener(KEYBOARD_MOVED, moved);
+    document.getElementById("a")!.focus();
+    show(460);
+    expect(moved).toHaveReturnedWith(460);
+    show(800);
+    expect(moved).toHaveLastReturnedWith(800);
+    window.removeEventListener(KEYBOARD_MOVED, moved);
+  });
+
+  it("slides a scrolled page back down, with room held until it lands", () => {
+    document.body.innerHTML = "<div class='main-content'><div><input id='a'></div></div>";
+    const page = document.querySelector<HTMLElement>(".main-content")!;
+    const content = page.firstElementChild as HTMLElement;
+    // Scrolled 200 further than the page allows once the keyboard is gone.
+    page.scrollTop = 200;
+    const up = () => document.documentElement.hasAttribute("data-keyboard");
+    page.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    content.getBoundingClientRect = () => ({ top: up() ? -400 : -200 }) as DOMRect;
+    const move = { cancel: vi.fn(), onfinish: null as null | (() => void) };
+    document.getElementById("a")!.focus();
+    content.animate = vi.fn(() => move) as never;
+    show(460);
+    show(800);
+    expect(content.animate).toHaveBeenLastCalledWith({ translate: ["0 -200px", "0 0"] }, expect.anything());
+    expect(page.style.getPropertyValue("--kb-hold")).toBe("200px");
+    move.onfinish!();
+    expect(page.hasAttribute("data-kb-hold")).toBe(false);
   });
 
   it("ignores browser bars, pinch zoom, and a shrink with no field in use", () => {
