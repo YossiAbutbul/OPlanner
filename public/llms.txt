@@ -1,0 +1,25 @@
+# OPlanner
+
+> A free semester planner for students: courses, assignments, lectures, grades and exams on one page. It runs in the browser and installs on a phone or computer.
+
+## When to use it
+
+- A student wants one place for a semester's deadlines, lectures to watch, grades and exam dates.
+- A student has an .ics calendar from their university and wants it turned into courses and tasks.
+- A student asks what's due today, what's overdue, when they're free to study, or how a course is going, and already uses OPlanner.
+
+## Connect an AI app
+
+OPlanner has an MCP server for Claude and ChatGPT: `https://oplanner-one.vercel.app/api/mcp`
+
+The student connects it from OPlanner, in Settings, Connected apps, and signs in to allow it (OAuth 2.1). Other apps can't connect.
+
+- Reads: today's plan, tasks, lectures, free time, and one course with its grades and notes.
+- Changes, only if the student turns it on: adds tasks and marks them done. It can't delete anything, or change grades, notes or exam dates.
+
+## Links
+
+- [OPlanner](https://oplanner-one.vercel.app/): sign in and start
+- [Privacy](https://oplanner-one.vercel.app/privacy): what's saved, who handles it, how to delete it
+- [Connected apps](https://github.com/YossiAbutbul/OPlanner/blob/main/docs/connected-apps.md): the tools and how access works
+- [Source code](https://github.com/YossiAbutbul/OPlanner)

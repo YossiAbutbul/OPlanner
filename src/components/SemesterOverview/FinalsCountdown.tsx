@@ -50,7 +50,7 @@ const FinalsCountdown: React.FC<Props> = ({
   });
   return (
   <section className="overview-section">
-    <h2>Finals Countdown</h2>
+    <h2>Exam Countdown</h2>
     <ul className="finals-list">
       {sorted.map((c) => {
         const days = c.finalDate ? daysUntil(c.finalDate) : null;
@@ -114,7 +114,7 @@ const FinalsCountdown: React.FC<Props> = ({
                   type="button"
                   className={`finals-tile${date ? "" : " is-empty"}`}
                   onClick={open}
-                  aria-label={date ? `Change final date for ${c.name}` : `Set final date for ${c.name}`}
+                  aria-label={date ? `Change exam date for ${c.name}` : `Set exam date for ${c.name}`}
                 >
                   {date ? (
                     <>
@@ -147,8 +147,8 @@ const FinalsCountdown: React.FC<Props> = ({
                 type="button"
                 className={`finals-badge ${badgeClass}`}
                 onClick={() => onOpenFinal?.(c.name)}
-                title={badgeLabel?.(c.name) ?? "Open the final exam task"}
-                aria-label={`${badgeLabel?.(c.name) ?? "Open the final exam task"} for ${c.name}`}
+                title={badgeLabel?.(c.name) ?? "Open the exam task"}
+                aria-label={`${badgeLabel?.(c.name) ?? "Open the exam task"} for ${c.name}`}
               >
                 {urgency === "past" && <Check size={12} strokeWidth={3} />}
                 {badge}

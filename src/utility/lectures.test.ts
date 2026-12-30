@@ -51,10 +51,10 @@ describe("lectureProgress", () => {
 
 describe("paceText", () => {
   it("rounds up to a weekly pace", () => {
-    expect(paceText(7, "2027-01-24", NOW)).toBe("2 a week to finish before the final");
+    expect(paceText(7, "2027-01-24", NOW)).toBe("2 a week to finish before the exam");
   });
   it("counts days in the last week and says nothing without a final ahead", () => {
-    expect(paceText(3, "2026-12-21", NOW)).toBe("3 left, final in 1 day");
+    expect(paceText(3, "2026-12-21", NOW)).toBe("3 left, exam in 1 day");
     expect(paceText(3, "2026-12-20", NOW)).toBeNull();
     expect(paceText(3, null, NOW)).toBeNull();
     expect(paceText(0, "2027-01-24", NOW)).toBeNull();

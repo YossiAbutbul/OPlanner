@@ -1,0 +1,45 @@
+{
+  "updated": "30 December 2026",
+  "groups": [
+    {
+      "title": "What's saved",
+      "tab": "Saved",
+      "note": "No ads, no analytics, and your data isn't sold.",
+      "rows": [
+        { "title": "Your account", "text": "Email, name, and your photo if you sign in with Google" },
+        { "title": "Your planner", "text": "Courses, tasks, lectures, schedule, exams, grades, links and notes" },
+        { "title": "Reminders, if they're on", "text": "Your browser's push address, time zone and reminder times" },
+        { "title": "Fingerprint or face sign-in, if you add it", "text": "A public key. Your fingerprint or face never leaves your device" },
+        { "title": "On your device", "text": "Your settings, and a copy of your planner that works offline. Signing out removes the copy" }
+      ]
+    },
+    {
+      "title": "Who else handles it",
+      "tab": "Shared",
+      "rows": [
+        { "title": "Google Firebase", "text": "Stores your data, signs you in and handles passwords" },
+        { "title": "Vercel", "text": "Hosts the site, and sees technical details such as your IP address" },
+        { "title": "Anthropic", "text": "Runs the assistant's AI. Gets your conversation and what it looks up to answer, such as tasks and grades, but not your notes" },
+        { "title": "Your browser's push service", "text": "Google, Apple, Mozilla or Microsoft. Delivers reminders, encrypted" },
+        { "title": "Resend", "text": "Emails your name and address to OPlanner's owner if you join the assistant's waitlist" }
+      ]
+    },
+    {
+      "title": "Apps you connect",
+      "tab": "Apps",
+      "rows": [
+        { "title": "Claude and ChatGPT", "text": "Read your planner, grades and notes included, only after you allow it. Their own privacy policy covers what they read" },
+        { "title": "Changes", "text": "They can add tasks and mark them done only if you turn that on" },
+        { "title": "Removing one", "text": "In Settings, Connected apps. Its access ends at once" }
+      ]
+    },
+    {
+      "title": "Your choices",
+      "tab": "Choices",
+      "rows": [
+        { "title": "Export or delete everything", "text": "In Settings, Account. Deleting can't be undone" },
+        { "title": "Ask a question", "text": "On GitHub. Anyone can read it, so leave out personal details", "link": "https://github.com/YossiAbutbul/OPlanner/issues" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://oplanner-one.vercel.app/sitemap.xml

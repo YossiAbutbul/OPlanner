@@ -1,3 +1,4 @@
+import { examName } from "./examName";
 import type { GradeItem } from "../types/models";
 
 // Names the Open University calendar and students themselves use for a graded
@@ -75,11 +76,11 @@ export const looksLikeFinal = (label: string) => {
 };
 
 // The exam row every sheet carries unless the student removed it: named for
-// the course's final exam task when it has one, "Final exam" otherwise.
+// the course's exam task when it has one, "Exam" otherwise.
 const examRow = (tasks: TaskLike[], skip: ReadonlySet<string>): string | null => {
   const finalTask = tasks.find((t) => t.isFinal);
   if (skip.has(FINAL_SKIP) || (finalTask && skip.has(assignmentKey(finalTask.name)))) return null;
-  return finalTask?.name.trim() || "Final exam";
+  return finalTask?.name.trim() || "Exam";
 };
 
 /**
@@ -150,7 +151,7 @@ export const mergeNewAssignments = (
 // Rows the panel wrote itself and the student never touched: the generic
 // placeholders, and the empty rows an earlier version added for todos that
 // merely mentioned an assignment.
-const PLACEHOLDER_LABELS = [/^assignment\s*\d+$/i, /^final exam$/i];
+const PLACEHOLDER_LABELS = [/^assignment\s*\d+$/i, /^(final )?exam$/i];
 
 const isPlaceholder = (label: string) =>
   PLACEHOLDER_LABELS.some((re) => re.test(label.trim()));
@@ -204,7 +205,7 @@ export const applyWeights = (
 ): GradeItem[] => {
   const next = (items ?? []).map((i) => ({ ...i }));
   for (const r of rows) {
-    const label = r.label.trim();
+    const label = examName(r.label.trim());
     if (!label) continue;
     const hit =
       next.find((i) => i.label.trim() === label) ??

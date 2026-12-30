@@ -62,8 +62,10 @@ const scoreTone = (score: number) => {
 };
 
 // Enter commits a field the way leaving it does.
-const blurOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
-  if (e.key === "Enter") e.currentTarget.blur();
+const blurOnEnter = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault(); // no line break in a name
+  e.currentTarget.blur();
 };
 
 const GradesPanel: React.FC<Props> = ({ activeTab, tasks }) => {
@@ -451,28 +453,31 @@ const GradesPanel: React.FC<Props> = ({ activeTab, tasks }) => {
                     <span className="gp-weight-unit" aria-hidden="true">%</span>
                   </span>
 
-                  <input
-                    className="gp-name"
-                    dir="auto"
-                    type="text"
-                    value={item.label}
-                    maxLength={MAX_GRADE_LABEL_LEN}
-                    placeholder="Name this item"
-                    ref={(el) => {
-                      if (el && focusId.current === item.id) {
-                        focusId.current = null;
-                        el.focus();
+                  {/* A long name wraps: the hidden copy sets the height. */}
+                  <span className="gp-name-wrap" dir="auto" data-name={item.label || " "}>
+                    <textarea
+                      className="gp-name"
+                      dir="auto"
+                      rows={1}
+                      value={item.label}
+                      maxLength={MAX_GRADE_LABEL_LEN}
+                      placeholder="Name this item"
+                      ref={(el) => {
+                        if (el && focusId.current === item.id) {
+                          focusId.current = null;
+                          el.focus();
+                        }
+                      }}
+                      aria-label="Item name"
+                      onChange={(e) =>
+                        setItems((l) =>
+                          l.map((i) => (i.id === item.id ? { ...i, label: e.target.value.replace(/\s*\n\s*/g, " ") } : i))
+                        )
                       }
-                    }}
-                    aria-label="Item name"
-                    onChange={(e) =>
-                      setItems((l) =>
-                        l.map((i) => (i.id === item.id ? { ...i, label: e.target.value } : i))
-                      )
-                    }
-                    onKeyDown={blurOnEnter}
-                    onBlur={(e) => patchItem(item.id, { label: e.target.value.trim() })}
-                  />
+                      onKeyDown={blurOnEnter}
+                      onBlur={(e) => patchItem(item.id, { label: e.target.value.trim() })}
+                    />
+                  </span>
 
                   {dropped.has(item.id) ? (
                     <span className="gp-dropped" title={`Assignments count up to ${cap}%, best marks first`}>

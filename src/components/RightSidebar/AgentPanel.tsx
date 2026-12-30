@@ -734,7 +734,7 @@ const AgentPanel: React.FC<Props> = ({ year, semester, onConfirm, liveTasks, sto
                         </span>
                       ) : kind === "course" ? (
                         <span className="rs-agent-card-meta">
-                          {shown.dueDate ? `Final exam ${formatDate(shown.dueDate)}` : "No final exam date"}
+                          {shown.dueDate ? `Exam ${formatDate(shown.dueDate)}` : "No exam date"}
                         </span>
                       ) : (
                         <>
@@ -868,7 +868,7 @@ const AgentPanel: React.FC<Props> = ({ year, semester, onConfirm, liveTasks, sto
                         />
                       </label>
                       <div className="rs-agent-field rs-agent-field-wide">
-                        <span>Final exam (optional)</span>
+                        <span>Exam date (optional)</span>
                         <DateField
                           value={proposed.dueDate}
                           onChange={(v) => setCardEdits(m.id, i, { dueDate: v })}
