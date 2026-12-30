@@ -4,6 +4,7 @@ import {
   candidateDates,
   isAllowedEndpoint,
   planMessages,
+  readChoices,
   wallClock,
   type Reminder,
 } from "./reminders";
@@ -61,6 +62,34 @@ describe("buildReminders", () => {
     ]);
     const after = buildReminders({ wall: at("2026-10-26", "14:01"), tasks, finals: [], leadMinutes: 15 });
     expect(after).toEqual([]);
+  });
+});
+
+describe("a device's choices", () => {
+  const tasks = [
+    { id: "a", name: "HW 3", dueDate: "2026-10-27" },
+    { id: "b", name: "Lab", dueDate: "2026-10-26", startTime: "20:10" },
+  ];
+  const finals = [{ course: "Calculus", finalDate: "2026-10-27" }];
+  const keys = (hhmm: string, data: Record<string, unknown>) =>
+    buildReminders({ wall: at("2026-10-26", hhmm), tasks, finals, ...readChoices(data) }).map((r) => r.key.split("|")[0]);
+
+  it("moves the day-before hour", () => {
+    expect(keys("19:59", { datedHour: 20 })).toEqual(["start"]);
+    expect(keys("20:00", { datedHour: 20 })).toEqual(["exam", "due1", "start"]);
+    expect(keys("08:00", { datedHour: 8 })).toEqual(["exam", "due1"]);
+  });
+
+  it("leaves out what's turned off", () => {
+    expect(keys("20:00", { muted: ["exams"] })).toEqual(["due1", "start"]);
+    expect(keys("20:00", { muted: ["due", "start"] })).toEqual(["exam"]);
+  });
+
+  it("falls back to the defaults on anything odd", () => {
+    const base = { leadMinutes: 15, datedHour: 18, muted: [] };
+    expect(readChoices({})).toEqual(base);
+    expect(readChoices({ leadMinutes: -1, datedHour: 24, muted: "exams" })).toEqual(base);
+    expect(readChoices({ datedHour: 18.5, muted: ["nope"] })).toEqual(base);
   });
 });
 

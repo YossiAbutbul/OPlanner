@@ -26,7 +26,7 @@ describe("user data", () => {
       }),
     } as unknown as Firestore;
     await deleteUserData(db, "u1");
-    expect(deleted.sort()).toEqual(["agentReplyCache/u1/**", "agentUsage/u1", "agentWaitlist/u1", "passkeys of u1", "users/u1/**"]);
+    expect(deleted.sort()).toEqual(["agentReplyCache/u1/**", "agentUsage/u1", "agentWaitlist/u1", "appGrants of u1", "passkeys of u1", "users/u1/**"]);
   });
 
   it("collects every uid that has data, once", async () => {

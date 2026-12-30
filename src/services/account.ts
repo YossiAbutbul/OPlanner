@@ -4,6 +4,7 @@ import {
   reauthenticateWithCredential,
   reauthenticateWithRedirect,
   signOut,
+  updatePassword,
 } from "firebase/auth";
 import { auth, googleProvider } from "../firebase";
 import { clearLocalKeys, clearOfflineCopy, flushWrites } from "./localData";
@@ -40,6 +41,20 @@ const confirmPassword = async (password: string | undefined): Promise<void> => {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
   } catch (e) {
     throw reauthError(e);
+  }
+};
+
+// Signs every other device out, too: Firebase ends their sessions.
+export const changePassword = async (now: string, next: string): Promise<void> => {
+  await confirmPassword(now);
+  try {
+    await updatePassword(auth.currentUser!, next);
+  } catch (e) {
+    const code = (e as { code?: string })?.code;
+    if (code === "auth/weak-password" || code === "auth/password-does-not-meet-requirements") {
+      throw new Error("The new one is too easy to guess.", { cause: e });
+    }
+    throw new Error("Couldn't change it. Try again.", { cause: e });
   }
 };
 

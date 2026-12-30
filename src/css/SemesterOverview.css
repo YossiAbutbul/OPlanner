@@ -12,6 +12,7 @@
 
 .overview-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.85rem;
   margin-bottom: 0.75rem;
@@ -22,6 +23,7 @@
   align-items: baseline;
   gap: 0.85rem;
   flex: 1;
+  white-space: nowrap;
 }
 
 .overview-header-actions {
@@ -449,7 +451,7 @@
 }
 
 /* Medium: summary on top, Up next below. */
-@media (max-width: 1100px) {
+@container page (max-width: 690px) {
   .overview-stats {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -767,7 +769,7 @@
   flex: 0 0 auto;
 }
 
-@media (max-width: 1100px) {
+@container page (max-width: 600px) {
   .overview-grid {
     grid-template-columns: 1fr;
   }

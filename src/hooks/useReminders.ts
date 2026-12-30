@@ -95,7 +95,7 @@ export const useReminders = ({
       .filter((c) => c.finalDate)
       .map((c) => ({ course: c.name, finalDate: c.finalDate as string }));
 
-    const reminders = buildReminders({ now, tasks, finals, leadMinutes: settings.leadMinutes });
+    const reminders = buildReminders({ now, tasks, finals, leadMinutes: settings.leadMinutes, muted: settings.muted });
     const shown = loadShown(now);
     const fresh = reminders.filter((r) => !shown[r.key]);
     if (fresh.length === 0) return;
@@ -120,7 +120,7 @@ export const useReminders = ({
       );
       for (const r of dated) markShown(r.key, now);
     }
-  }, [active, permission, tasks, courses, settings.leadMinutes]);
+  }, [active, permission, tasks, courses, settings.leadMinutes, settings.muted]);
 
   // Scan immediately whenever inputs change, then on a steady interval so the
   // time-based start reminders fire as their threshold is crossed.

@@ -46,6 +46,9 @@ Updated `.ics` from school? Drop it again. Tasks update in place. Nothing duplic
 ### 🛟 Guided tour
 First time you log in, a 30-second tour shows you every button. Replay it whenever from the gear menu.
 
+### 🔌 Works with Claude
+Connect Claude, or another AI app, from Settings and ask what's due today. It reads your planner and can't change it. [How to connect](docs/connected-apps.md).
+
 ### ☁️ Anywhere you sign in
 Sign in with Google, email or a passkey. Your data follows you: phone, laptop, lab computer.
 

@@ -1,28 +1,32 @@
 import React, { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bell, Check, ChevronRight, KeyRound, Settings2 } from "lucide-react";
+import { Bell, Check, ChevronRight, KeyRound, Plug, Settings2, UserRound } from "lucide-react";
+import AccountSettings from "./AccountSettings";
+import ConnectedApps from "./ConnectedApps";
 import Modal from "./Modal";
 import ReminderSettings from "./ReminderSettings";
 import SecuritySettings from "./SecuritySettings";
 import { SettingsGroup, SettingsRow, SettingsSwitch } from "./SettingsGroup";
 import { useConfettiPref } from "../hooks/useConfettiPref";
 import { useThemePref } from "../hooks/useThemePref";
-import { usesPassword } from "../services/account";
 import { SPRING_SNAPPY } from "../utility/motion";
 import type { ThemePref } from "../utility/theme";
 import "../css/Settings.css";
 
-export type SettingsSection = "general" | "reminders" | "security" | "account";
+export type SettingsSection = "general" | "reminders" | "apps" | "security" | "account";
 
 const SECTIONS: { id: SettingsSection; label: string; Icon: typeof Bell }[] = [
   { id: "general", label: "General", Icon: Settings2 },
+  { id: "account", label: "Account", Icon: UserRound },
   { id: "reminders", label: "Reminders", Icon: Bell },
+  { id: "apps", label: "Connected apps", Icon: Plug },
   { id: "security", label: "Security", Icon: KeyRound },
 ];
 
 const THEMES: [ThemePref, string][] = [
   ["light", "Light"],
   ["dark", "Dark"],
+  ["system", "System"],
 ];
 
 const NARROW = "(max-width: 700px)";
@@ -56,9 +60,13 @@ const General: React.FC<{ onInstall?: () => void }> = ({ onInstall }) => {
               onClick={() => setTheme(value)}
             >
               {/* The app in miniature, in that appearance. */}
-              <span className={`stg-mini is-${value}`} aria-hidden>
-                <span className="stg-mini-side"><i /><i /><i /></span>
-                <span className="stg-mini-page"><b /><u /><span><i /><i /></span></span>
+              <span className="stg-minis" aria-hidden>
+                {(value === "system" ? (["light", "dark"] as const) : [value]).map((look) => (
+                  <span key={look} className={`stg-mini is-${look}`}>
+                    <span className="stg-mini-side"><i /><i /><i /></span>
+                    <span className="stg-mini-page"><b /><u /><span><i /><i /></span></span>
+                  </span>
+                ))}
               </span>
               <span className="stg-theme-label">
                 <span className="stg-theme-check" aria-hidden>
@@ -71,11 +79,11 @@ const General: React.FC<{ onInstall?: () => void }> = ({ onInstall }) => {
         </div>
       </section>
       <SettingsGroup>
-        <SettingsRow asLabel title="Confetti" sub="Celebrate when you finish a task">
+        <SettingsRow asLabel title="Confetti when a task is done">
           <SettingsSwitch checked={confettiOn} onChange={setConfettiOn} />
         </SettingsRow>
         {onInstall && (
-          <SettingsRow title="Install OPlanner" sub="Open it like an app, with reminders while it's closed">
+          <SettingsRow title="Install OPlanner" sub="Get reminders even when it's closed">
             <button type="button" className="stg-btn" onClick={onInstall}>
               Install
             </button>
@@ -94,30 +102,6 @@ interface Person {
 
 const Avatar: React.FC<{ photo?: string | null }> = ({ photo }) => (
   <img src={photo || "./user-svgrepo-com.svg"} alt="" className="stg-avatar" referrerPolicy="no-referrer" />
-);
-
-const Account: React.FC<Person & { onDelete: () => void }> = ({ name, email, photo, onDelete }) => (
-  <>
-    <div className="stg-profile">
-      <Avatar photo={photo} />
-      <strong dir="auto">{name}</strong>
-      {email && <span>{email}</span>}
-    </div>
-    {email && (
-      <>
-        <SettingsGroup>
-          <SettingsRow title="You sign in with">
-            <span className="stg-value">{usesPassword() ? "Email and password" : "Google"}</span>
-          </SettingsRow>
-        </SettingsGroup>
-        <SettingsGroup note="Deletes your years, courses, tasks and notes for good. You'll be asked to confirm.">
-          <button type="button" className="stg-row stg-row-btn is-danger" onClick={onDelete}>
-            Delete account…
-          </button>
-        </SettingsGroup>
-      </>
-    )}
-  </>
 );
 
 interface Props extends Person {
@@ -160,7 +144,7 @@ const SettingsModal: React.FC<Props> = ({
 
   const section = picked ?? (narrow ? null : "general");
   const onPage = narrow && section !== null;
-  const title = section === null ? "Settings" : section === "account" ? "Account" : SECTIONS.find((s) => s.id === section)?.label;
+  const title = section === null ? "Settings" : SECTIONS.find((s) => s.id === section)?.label;
 
   // Pages come in from the right, and the list comes back from the left.
   const from = (x: number) => (!moved ? false : { opacity: 0, x: narrow && !reduceMotion ? x : 0 });
@@ -177,19 +161,14 @@ const SettingsModal: React.FC<Props> = ({
             animate={{ opacity: 1, x: 0 }}
             transition={transition}
           >
-            <button
-              type="button"
-              className="stg-me"
-              aria-current={section === "account" ? "page" : undefined}
-              onClick={() => go("account")}
-            >
+            {/* Who's signed in. Only the rows under it are links. */}
+            <div className="stg-me">
               <Avatar photo={photo} />
               <span className="stg-me-text">
                 <strong dir="auto">{name}</strong>
                 {email && <span>{email}</span>}
               </span>
-              {narrow && <ChevronRight size={16} className="stg-chevron" aria-hidden />}
-            </button>
+            </div>
             <div className="stg-nav-list">
               {SECTIONS.map(({ id, label, Icon }) => (
                 <button
@@ -217,9 +196,10 @@ const SettingsModal: React.FC<Props> = ({
             transition={transition}
           >
             {section === "general" && <General onInstall={onInstall} />}
+            {section === "account" && <AccountSettings name={name} email={email} onDelete={onDeleteAccount} />}
             {section === "reminders" && <ReminderSettings />}
+            {section === "apps" && <ConnectedApps />}
             {section === "security" && <SecuritySettings confirmed={openOn === "security"} />}
-            {section === "account" && <Account name={name} email={email} photo={photo} onDelete={onDeleteAccount} />}
           </motion.div>
         )}
       </div>

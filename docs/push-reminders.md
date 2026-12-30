@@ -59,7 +59,12 @@ Browser tabs keep the in-app desktop popups (`src/hooks/useReminders.ts`).
 ## Timing
 
 - Task start: `leadMinutes` before `startTime` on the due day (per device).
-- Due tomorrow / exam tomorrow: from 18:00 device-local the evening before.
+- Due tomorrow / exam tomorrow: the day before, from the hour the device chose
+  (18:00 unless changed).
+- Each device can turn off exams, due dates or start times.
+  Both need the current rules: `firebase deploy --only firestore:rules`. Until
+  then a device that changed them can't register.
+- **Send a test** in Settings pushes one to that device (`api/test-reminder.ts`).
 
 Each reminder is sent once per device (markers in `pushSent/`, pruned after
 30 days).

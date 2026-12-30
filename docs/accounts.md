@@ -8,7 +8,7 @@ Authentication console leaves their data in Firestore.
 Settings → Account → **Delete account**. The user types their email and signs in
 again (Google popup, or their password). `DELETE /api/account` then deletes
 `users/{uid}` with everything under it, their `agentUsage` and `agentWaitlist`
-docs, and finally the Auth user. The server refuses a sign-in older than five
+docs, their passkeys and connected apps, and finally the Auth user. The server refuses a sign-in older than five
 minutes, so a leaked session token can't delete an account.
 
 ## Cleaning up after console deletions
@@ -48,5 +48,6 @@ signature with SimpleWebAuthn, then hands the app a Firebase custom token.
 - Signing out deletes this device's offline copy. If changes haven't reached the
   server yet, the app asks before losing them.
 - Settings → Security → **Sign out everywhere** revokes every session. Other
-  devices notice within the hour.
+  devices notice within the hour. [Connected apps](connected-apps.md) are
+  disconnected at once; passkeys stay until they're removed.
 - A device that hasn't opened the app for 90 days signs itself out.

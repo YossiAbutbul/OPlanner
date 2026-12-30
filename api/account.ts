@@ -1,5 +1,5 @@
 // The whole account (Vercel function).
-//   POST   /api/account  → { signedOut: true }   signs out every device
+//   POST   /api/account  → { signedOut: true }   signs out every device and app
 //   DELETE /api/account  → { deleted: true }
 //
 // DELETE deletes the caller's data, then their Firebase Auth user. Needs a sign-in
@@ -17,6 +17,9 @@ export async function POST(request: Request): Promise<Response> {
   const uid = auth.user.uid;
   try {
     await getAuth().revokeRefreshTokens(uid);
+    // An app connected from a stolen session has to go too.
+    const apps = await db().collection("appGrants").where("uid", "==", uid).get();
+    await Promise.all(apps.docs.map((d) => d.ref.delete()));
     // A lost phone shouldn't keep getting this account's reminders.
     await db().recursiveDelete(db().collection(`users/${uid}/pushSubs`));
   } catch (err) {

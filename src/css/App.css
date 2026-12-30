@@ -90,6 +90,9 @@
    min-width: 0 critical so wide internal content (tables, calendars)
    doesn't blow the flex basis out and overflow the parent. */
 .main-content {
+  /* What's left between the sidebars, which can be dragged: layouts inside
+     go by this and not by the window. */
+  container: page / inline-size;
   flex: 1 1 0;
   min-width: 0;
   width: auto;

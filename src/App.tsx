@@ -4,6 +4,7 @@ import "./css/App.css";
 import Sidebar from "./components/Sidebar";
 import MainContent from "./components/MainContent";
 import RightSidebar from "./components/RightSidebar";
+import SidebarHandle from "./components/SidebarHandle";
 import Login from "./components/Login";
 import PomodoroPage from "./components/PomodoroPage";
 
@@ -11,6 +12,7 @@ import { useAuth } from "./context/AuthContext";
 import { useHomework } from "./context/HomeworkContext";
 import { useYearTree } from "./hooks/useYearTree";
 import { useSelection, pickSemesterForYear } from "./hooks/useSelection";
+import { useCourseLink } from "./hooks/useCourseLink";
 import { useOfflineToast } from "./hooks/useOfflineToast";
 import { useEdgeSwipe } from "./hooks/useEdgeSwipe";
 import { usePwaMobile } from "./hooks/usePwaMobile";
@@ -91,6 +93,21 @@ const App: React.FC = () => {
     [tree, sel, user]
   );
 
+  const { setSelectedYear, setSelectedSemester, setSelectedCourse } = sel;
+  const goToCourse = useCallback(
+    (year: number, semesterKey: string, course: string) => {
+      const target = tree.years.find((y) => y.year === year);
+      const sem = target?.semesters.find((s) => s.key === semesterKey);
+      if (!sem) return;
+      setPomodoroOpen(false);
+      setSelectedYear(year);
+      setSelectedSemester(sem.name);
+      setSelectedCourse(course);
+    },
+    [tree.years, setSelectedYear, setSelectedSemester, setSelectedCourse]
+  );
+  useCourseLink(tree.years, goToCourse);
+
   const currentYear = tree.years.find((y) => y.year === sel.selectedYear) || null;
   const currentSemester =
     currentYear?.semesters.find((s) => s.name === sel.selectedSemester) || null;
@@ -161,15 +178,7 @@ const App: React.FC = () => {
         years={tree.years}
         onLinkCourse={tree.handleLinkCourse}
         onUnlinkCourse={tree.handleUnlinkCourse}
-        onGoToCourse={(year, semesterKey, course) => {
-          const target = tree.years.find((y) => y.year === year);
-          const sem = target?.semesters.find((s) => s.key === semesterKey);
-          if (!sem) return;
-          setPomodoroOpen(false);
-          sel.setSelectedYear(year);
-          sel.setSelectedSemester(sem.name);
-          sel.setSelectedCourse(course);
-        }}
+        onGoToCourse={goToCourse}
         onSelectCourse={(c) => { setPomodoroOpen(false); sel.setSelectedCourse(c); }}
         onReorderCourses={tree.handleReorderCourses}
         onYearsChanged={tree.refreshYears}
@@ -182,6 +191,7 @@ const App: React.FC = () => {
         pomodoroActive={pomodoroOpen}
         onOpenPomodoro={() => setPomodoroOpen((o) => !o)}
       />
+      <SidebarHandle side="left" />
       {pomodoroOpen ? (
         <div className="main-layout">
           <div className="main-content">
@@ -212,6 +222,7 @@ const App: React.FC = () => {
         onCloseMobile={() => setMobileNavOpen(false)}
       />
       )}
+      <SidebarHandle side="right" />
       <RightSidebar
         years={tree.years}
         selectedYear={sel.selectedYear}

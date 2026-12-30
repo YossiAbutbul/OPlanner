@@ -15,6 +15,10 @@ import type { HomeworkEntry } from "../types/models";
 
 const SHOWN_KEY = "oplanner.notif.shown";
 
+// What can be turned off: exams tomorrow, tasks due tomorrow, tasks about to
+// start.
+export type ReminderTopic = "exams" | "due" | "start";
+
 export interface ReminderItem {
   key: string;                  // stable dedupe key (embeds date for daily ones)
   kind: "timed" | "dated";
@@ -108,15 +112,17 @@ export const buildReminders = (input: {
   tasks: HomeworkEntry[];
   finals: { course: string; finalDate: string }[];
   leadMinutes: number;
+  muted?: ReminderTopic[];
 }): ReminderItem[] => {
-  const { now, tasks, finals, leadMinutes } = input;
+  const { now, tasks, finals, leadMinutes, muted = [] } = input;
+  const wants = (topic: ReminderTopic) => !muted.includes(topic);
   const todayMid = startOfDay(now);
   const out: ReminderItem[] = [];
 
   // Exams: a single reminder the day before the final. Keyed without a date so
   // it fires at most once per course.
   for (const f of finals) {
-    if (dayDiff(todayMid, f.finalDate) !== 1) continue;
+    if (!wants("exams") || dayDiff(todayMid, f.finalDate) !== 1) continue;
     out.push({
       key: `exam|${f.course}`,
       kind: "dated",
@@ -131,14 +137,14 @@ export const buildReminders = (input: {
     const days = dayDiff(todayMid, t.dueDate);
 
     // Date reminder: once, the day before it's due.
-    if (days === 1) {
+    if (days === 1 && wants("due")) {
       out.push({ key: `due1|${t.id}`, kind: "dated", title: "Due tomorrow", body: t.name });
     }
 
     // Start reminder: on the due day, `leadMinutes` before startTime. Only
     // while now is within the lead window (skip if the start already passed —
     // the app was likely closed through it).
-    if (t.startTime && days === 0) {
+    if (t.startTime && days === 0 && wants("start")) {
       const start = isoTimeToDate(t.dueDate, t.startTime);
       const fireAt = new Date(start.getTime() - leadMinutes * 60000);
       if (now >= fireAt && now <= start) {

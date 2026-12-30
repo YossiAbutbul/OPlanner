@@ -16,21 +16,20 @@ import {
   type DocumentReference,
   type QueryDocumentSnapshot,
 } from "firebase-admin/firestore";
-import webpush from "web-push";
 import {
   buildReminders,
   candidateDates,
-  isAllowedEndpoint,
   planMessages,
+  readChoices,
   wallClock,
   type FinalInput,
   type Reminder,
   type TaskInput,
 } from "../server/reminders.js";
 import { db, isCronRequest } from "../server/firebaseAdmin.js";
+import { readDevice, sendPush, setupPush } from "../server/push.js";
 import { isLectureDoc } from "../server/lectures.js";
 
-const DEFAULT_LEAD_MINUTES = 15;
 const SENT_TTL_MS = 30 * 86400000;
 
 // pushSubs is user-writable, so the sender bounds its own work: subscriptions
@@ -142,8 +141,8 @@ const loadDue = async (now: Date): Promise<DueData> => {
 // Send this device its live, not-yet-sent reminders. Returns how many went out.
 const sendToDevice = async (sub: QueryDocumentSnapshot, uid: string, due: DueData, now: Date) => {
   const data = sub.data();
-  const keys = data.keys as { p256dh?: unknown; auth?: unknown } | undefined;
-  if (!isAllowedEndpoint(data.endpoint) || typeof keys?.p256dh !== "string" || typeof keys?.auth !== "string") {
+  const device = readDevice(data);
+  if (!device) {
     console.warn("Skipping malformed push subscription", sub.ref.path);
     return 0;
   }
@@ -154,38 +153,20 @@ const sendToDevice = async (sub: QueryDocumentSnapshot, uid: string, due: DueDat
   } catch {
     wall = wallClock(now, "UTC");
   }
-  const lead =
-    typeof data.leadMinutes === "number" && data.leadMinutes >= 0 && data.leadMinutes <= 1440
-      ? data.leadMinutes
-      : DEFAULT_LEAD_MINUTES;
-
   const reminders = buildReminders({
     wall,
     tasks: due.tasksByUid.get(uid) ?? [],
     finals: due.finalsByUid.get(uid) ?? [],
-    leadMinutes: lead,
+    ...readChoices(data),
   });
   const fresh = await claimFresh(sub.id, reminders, now);
   const messages = planMessages(fresh, wall.toISOString().slice(0, 10));
 
   let sent = 0;
   for (const msg of messages) {
-    try {
-      await webpush.sendNotification(
-        { endpoint: data.endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } },
-        JSON.stringify(msg),
-        { TTL: 6 * 3600, urgency: "high" }
-      );
-      sent++;
-    } catch (err) {
-      const status = (err as { statusCode?: number }).statusCode;
-      // Gone: the device unsubscribed or the app was uninstalled.
-      if (status === 404 || status === 410) {
-        await sub.ref.delete();
-        return sent;
-      }
-      console.error("Push send failed", sub.ref.path, status);
-    }
+    const result = await sendPush(sub.ref, device, msg, 6 * 3600);
+    if (result === "gone") break;
+    if (result === "sent") sent++;
   }
   return sent;
 };
@@ -226,11 +207,7 @@ export async function GET(request: Request): Promise<Response> {
     cursor = snap.docs[snap.docs.length - 1];
 
     if (!due) {
-      webpush.setVapidDetails(
-        process.env.VAPID_SUBJECT ?? "",
-        process.env.VITE_VAPID_PUBLIC_KEY ?? "",
-        process.env.VAPID_PRIVATE_KEY ?? ""
-      );
+      setupPush();
       due = await loadDue(now);
     }
     const dueNow = due;
