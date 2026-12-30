@@ -5,20 +5,11 @@
 //
 // Both need `Authorization: Bearer $CRON_SECRET`. POST deletes at most
 // MAX_PER_RUN users per call; call again while `remaining` > 0.
-import { timingSafeEqual } from "node:crypto";
 import { getAuth } from "firebase-admin/auth";
-import { admin, db, json } from "../server/firebaseAdmin.js";
+import { admin, db, isCronRequest, json } from "../server/firebaseAdmin.js";
 import { chunk, deleteUserData, uidsWithData } from "../server/userData.js";
 
 const MAX_PER_RUN = 25;
-
-const authorized = (request: Request): boolean => {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const got = Buffer.from(request.headers.get("authorization") ?? "");
-  const want = Buffer.from(`Bearer ${secret}`);
-  return got.length === want.length && timingSafeEqual(got, want);
-};
 
 // uids with data but no Auth user. getUsers takes at most 100 at a time.
 const findOrphans = async (): Promise<string[]> => {
@@ -33,12 +24,12 @@ const findOrphans = async (): Promise<string[]> => {
 };
 
 export async function GET(request: Request): Promise<Response> {
-  if (!authorized(request)) return json(401, { error: "Unauthorized" });
+  if (!isCronRequest(request)) return json(401, { error: "Unauthorized" });
   return json(200, { orphans: await findOrphans() });
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!authorized(request)) return json(401, { error: "Unauthorized" });
+  if (!isCronRequest(request)) return json(401, { error: "Unauthorized" });
   const orphans = await findOrphans();
   const batch = orphans.slice(0, MAX_PER_RUN);
   const deleted: string[] = [];

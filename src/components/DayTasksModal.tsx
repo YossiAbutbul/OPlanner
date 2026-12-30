@@ -2,6 +2,8 @@ import React from "react";
 import { ListPlus } from "lucide-react";
 import Modal from "./Modal";
 import { HomeworkEntry } from "../context/HomeworkContext";
+import { fmtFullDate, toIso } from "../utility/dayCalendar";
+import { isLecture } from "../utility/lectures";
 import "../css/DayTasksModal.css";
 
 interface Props {
@@ -14,19 +16,6 @@ interface Props {
   onAdd: () => void;
   showCourse?: boolean;
 }
-
-const fmtDate = (iso: string) => {
-  if (!iso) return "";
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
-};
-
-const toIso = (d: Date) => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-};
 
 const courseLabel = (c: string) =>
   c === "reminders" ? "Reminder" : c;
@@ -45,7 +34,7 @@ const DayTasksModal: React.FC<Props> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Tasks · ${fmtDate(date)}`}
+      title={`Tasks · ${fmtFullDate(date)}`}
       footer={
         <>
           <button className="app-modal-btn-cancel" onClick={onClose}>
@@ -70,8 +59,9 @@ const DayTasksModal: React.FC<Props> = ({
           // Overdue: incomplete and its deadline has passed. Past days are always
           // overdue; today's tasks only once their end time (if any) is behind us.
           const isOverdue = (t: HomeworkEntry) =>
-            t.dueDate < todayIso ||
-            (t.dueDate === todayIso && !!t.endTime && t.endTime < nowHHmm);
+            !isLecture(t) &&
+            (t.dueDate < todayIso ||
+              (t.dueDate === todayIso && !!t.endTime && t.endTime < nowHHmm));
           const pending = tasks.filter((t) => t.status !== "COMPLETED");
           const overdue = pending.filter(isOverdue);
           const todo = pending.filter((t) => !isOverdue(t));

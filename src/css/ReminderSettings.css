@@ -244,37 +244,6 @@
   line-height: 1.45;
 }
 
-/* ===== Announcement modal ===== */
-.rsx-announce {
-  align-items: stretch;
-  text-align: left;
-}
-
-/* Header: bell badge inline with the title + subtitle. */
-.rsx-announce-head {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.rsx-announce-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--color-accent), #11883c);
-  color: #fff;
-}
-
-/* Ringing bell: swings from the top, then rests before repeating. */
-.rsx-announce-icon svg {
-  transform-origin: top center;
-  animation: rsxBellRing 2.4s ease-in-out infinite;
-}
-
 @keyframes rsxBellRing {
   0% { transform: rotate(0); }
   5% { transform: rotate(15deg); }
@@ -287,69 +256,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rsx-announce-icon svg,
   .rsx-hero-icon svg {
     animation: none;
   }
-}
-
-.rsx-announce-headtext {
-  min-width: 0;
-}
-
-.rsx-announce-lead {
-  margin: 0 0 0.2rem;
-  font-size: var(--text-md);
-  font-weight: 700;
-  letter-spacing: var(--tracking-title);
-  line-height: var(--leading-snug);
-  color: var(--label);
-}
-
-.rsx-announce-sub {
-  margin: 0;
-  font-size: 0.88rem;
-  color: var(--label-3);
-}
-
-/* Feature rows with icon chips, left-aligned. */
-.rsx-feat {
-  list-style: none;
-  margin: 1.2rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  width: 100%;
-}
-
-.rsx-feat li {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  text-align: left;
-  font-size: 0.9rem;
-  color: var(--label-2);
-}
-
-.rsx-feat-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-  border-radius: var(--radius-md);
-  background: var(--accent-tint);
-  color: var(--accent-text);
-}
-
-/* Footnote: separated from the feature rows by a full-width divider so it
-   doesn't read as a third item. */
-.rsx-announce .rsx-note {
-  width: 100%;
-  margin-top: 1.2rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--separator);
-  text-align: left;
 }

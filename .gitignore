@@ -62,3 +62,6 @@ vitest.config.d.ts
 
 # Claude Code internals (worktrees, local settings)
 .claude/
+
+# Launch video output (/brag)
+brag-output/

@@ -5,9 +5,11 @@ import {
   getDocs,
   setDoc,
   updateDoc,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { seg } from "../utility/firestorePath";
+import { numberLectures } from "../utility/lectures";
 import type { HomeworkEntry } from "../types/models";
 
 // The Final Exam task's id inside each course (see setCourseFinalDate).
@@ -55,13 +57,14 @@ export const fetchCourseTasks = async (
   course: string
 ): Promise<HomeworkEntry[]> => {
   const snap = await getDocs(collection(db, tasksPath(uid, year, semester, course)));
-  return snap.docs.map((d) => ({
+  // Numbered here, so every view shows the same name.
+  return numberLectures(snap.docs.map((d) => ({
     ...d.data(),
     id: d.id,
     year,
     semester,
     course,
-  })) as HomeworkEntry[];
+  })) as HomeworkEntry[]);
 };
 
 export const saveTask = async (
@@ -74,6 +77,17 @@ export const saveTask = async (
     task.id
   );
   await setDoc(ref, task, { merge: true });
+};
+
+// Several tasks in one all-or-nothing write. Firestore takes 500 at a time;
+// callers stay far below that. Undefined fields are dropped: it rejects them.
+export const saveTasks = async (uid: string, tasks: HomeworkEntry[]): Promise<void> => {
+  const batch = writeBatch(db);
+  for (const t of tasks) {
+    const data = Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined));
+    batch.set(doc(db, tasksPath(uid, t.year, t.semester, t.course), t.id), data, { merge: true });
+  }
+  await batch.commit();
 };
 
 export const createTaskRef = (

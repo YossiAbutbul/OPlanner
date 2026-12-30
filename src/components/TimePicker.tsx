@@ -1,5 +1,6 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePopover } from "../hooks/usePopover";
 import "../css/TimePicker.css";
 
 interface Props {
@@ -46,67 +47,24 @@ const isValid = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
 const TimePicker: React.FC<Props> = ({ value, onChange, label, id, disabled, placeholder = "--:--", minTime, showDurationFrom, step = 30 }) => {
   const SLOTS = useMemo(() => buildSlots(step), [step]);
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
-  // `dark`: opened from the always-dark right sidebar, like DatePicker.
-  const [pos, setPos] = useState<{ top: number; left: number; width: number; dark: boolean } | null>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
+  const { open, setOpen, pos, wrapRef, popRef } = usePopover(280, (rect, _pop, wrap) => {
+    // In the narrow right sidebar: exactly as wide as the field, and kept
+    // inside the sidebar's edges.
+    const sidebar = wrap.closest(".rs")?.getBoundingClientRect();
+    const width = sidebar ? Math.max(SIDEBAR_MIN_WIDTH, rect.width) : POPOVER_WIDTH;
+    const minLeft = sidebar ? sidebar.left + 8 : 8;
+    const maxLeft = (sidebar ? sidebar.right : window.innerWidth) - width - 8;
+    // Right-align popover to trigger's right edge.
+    const left = Math.min(Math.max(minLeft, rect.right - width), maxLeft);
+    // `dark`: opened from the always-dark right sidebar, like DatePicker.
+    return { left, width, dark: !!sidebar };
+  });
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setDraft(value);
   }, [value, open]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const update = () => {
-      const rect = wrapRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const popH = popRef.current?.offsetHeight ?? 280;
-      const below = window.innerHeight - rect.bottom;
-      const above = rect.top;
-      const openUp = below < popH + 12 && above > below;
-      const top = openUp ? rect.top - popH - 6 : rect.bottom + 6;
-      // In the narrow right sidebar: exactly as wide as the field, and kept
-      // inside the sidebar's edges.
-      const sidebar = wrapRef.current?.closest(".rs")?.getBoundingClientRect();
-      const width = sidebar ? Math.max(SIDEBAR_MIN_WIDTH, rect.width) : POPOVER_WIDTH;
-      const minLeft = sidebar ? sidebar.left + 8 : 8;
-      const maxLeft = (sidebar ? sidebar.right : window.innerWidth) - width - 8;
-      // Right-align popover to trigger's right edge.
-      const left = Math.min(Math.max(minLeft, rect.right - width), maxLeft);
-      setPos({ top, left, width, dark: !!sidebar });
-    };
-    update();
-    const raf = requestAnimationFrame(update);
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      const inWrap = wrapRef.current?.contains(t);
-      const inPop = popRef.current?.contains(t);
-      if (!inWrap && !inPop) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown, true);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown, true);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
 
   // Scroll selected slot — or current-hour if no selection — to top of list.
   // Use explicit scrollTop (NOT scrollIntoView, which scrolls the document

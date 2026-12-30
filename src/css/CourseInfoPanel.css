@@ -39,18 +39,6 @@
   color: var(--label-2);
 }
 
-.cip-hint {
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-caption);
-  color: var(--label-3);
-}
-
-.cip-section-head-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
 .cip-head-add {
   display: inline-flex;
   align-items: center;

@@ -88,7 +88,7 @@ export const academicHome = (
   return e.year && e.semester ? { year: e.year, semester: e.semester } : null;
 };
 
-// A lecture or date that has already happened arrives done, so importing a
+// An academic date that has already happened arrives done, so importing a
 // term halfway through doesn't add a pile of overdue tasks.
 export const importedStatus = (dueDate: string, today: string) =>
   dueDate < today ? "COMPLETED" : "PENDING";

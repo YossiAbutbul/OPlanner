@@ -148,28 +148,6 @@
   gap: 0.1rem;
 }
 
-.day-task .status-pill {
-  flex-shrink: 0;
-  padding: 0.15rem 0.55rem;
-  border-radius: var(--radius-full);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caption);
-  border: 1px solid transparent;
-}
-
-.day-task .status-completed {
-  color: var(--success-text);
-  background: var(--success-tint);
-  border-color: transparent;
-}
-
-.day-task .status-pending {
-  color: var(--warning-text);
-  background: var(--warning-tint);
-  border-color: transparent;
-}
-
 .day-task-actions {
   display: inline-flex;
   gap: 0.35rem;

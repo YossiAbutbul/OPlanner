@@ -160,14 +160,14 @@ const HomeworkTable: React.FC<HomeworkTableProps> = ({ tasks, onAddTask, loading
               setModalOpen(false);
               setEditHomework(null);
             }}
-            onSave={(id, name, dueDate, status, year, semester, course, ignoreOverdue, startTime, endTime, notes, color) => {
+            onSave={(id, name, dueDate, status, year, semester, course, ignoreOverdue, startTime, endTime, notes, color, lecture) => {
               if (!name || !dueDate) {
                 toast.error("Name and due date are required", {
                   description: "Fill both in before saving the task.",
                 });
                 return;
               }
-              addHomework(id, name, dueDate, status, year, semester, course, ignoreOverdue, undefined, startTime, endTime, notes, color);
+              addHomework(id, name, dueDate, status, year, semester, course, ignoreOverdue, undefined, startTime, endTime, notes, color, undefined, lecture);
               toast.success(id ? "Task updated" : "Task added", {
                 description: `${name}\nDue ${dueDate} · ${course}`,
               });

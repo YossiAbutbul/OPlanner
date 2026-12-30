@@ -21,7 +21,7 @@
   isolation: isolate;
   /* Its own scroller: the app keeps the body from scrolling. */
   height: 100vh;
-  height: 100dvh;
+  height: 100svh;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -40,7 +40,7 @@
      below sit on plain paper. */
   position: absolute;
   inset: 0 0 auto;
-  height: 100dvh;
+  height: 100svh;
   min-height: 640px;
   /* Melts into the plain paper below instead of ending on a line. */
   mask-image: linear-gradient(to bottom, #000 70%, transparent);
@@ -152,7 +152,7 @@
 
 .lp-main {
   flex: none;
-  min-height: calc(100dvh - 4.5rem);
+  min-height: calc(100svh - 4.5rem);
   width: 100%;
   max-width: 1160px;
   margin: 0 auto;

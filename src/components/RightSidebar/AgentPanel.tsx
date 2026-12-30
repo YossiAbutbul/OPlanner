@@ -6,9 +6,7 @@ import AgentText from "./AgentText";
 import { useDictation } from "../../hooks/useDictation";
 import DatePicker from "../DatePicker";
 import TimePicker from "../TimePicker";
-import { studyAlerts, type AlertBlock } from "../../utility/studyAlerts";
-import { pickNudge, splitQuickReplies } from "../../utility/nudges";
-import { fetchHiddenNudges, mergeHidden, saveHiddenNudges, type HiddenMap } from "../../services/assistantPrefs";
+import { splitQuickReplies } from "../../utility/quickReplies";
 
 // "expired": restored from storage without an answer. Its data may be stale,
 // so it can't be confirmed any more.
@@ -88,6 +86,7 @@ export interface LiveTask {
   endTime?: string;
   status: string;
   study?: boolean;
+  kind?: string;
 }
 
 interface Message {
@@ -112,17 +111,10 @@ interface Props {
   storageKey?: string;
   // Called after New chat with a function that brings the chat back.
   onCleared?: (undo: () => void) => void;
-  // The Schedule, so the empty screen can warn about deadlines with no
-  // study time planned.
-  blocks?: AlertBlock[];
-  // The signed-in user, to keep put-away alerts and nudges in step across
-  // their devices. Omit to keep them on this device only.
-  uid?: string;
 }
 
 const MAX_STORED = 40;
 const MAX_SENT = 50;
-const MAX_NUDGES = 100;
 
 // "HH:MM" plus minutes, kept within the day.
 const addMinutes = (hhmm: string, mins: number) => {
@@ -156,9 +148,6 @@ const DateField: React.FC<{ value: string; onChange: (v: string) => void; placeh
     )}
   </DatePicker>
 );
-
-const ymd = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const isMessage = (m: unknown): m is Message => {
   const x = m as Message;
@@ -297,7 +286,7 @@ const reserveIds = (list: Message[]) => {
 
 // Chat with the study agent. Replies render through AgentText, which only
 // builds React elements, so a reply can't inject markup, links or images.
-const AgentPanel: React.FC<Props> = ({ year, semester, onConfirm, liveTasks, storageKey, onCleared, blocks, uid }) => {
+const AgentPanel: React.FC<Props> = ({ year, semester, onConfirm, liveTasks, storageKey, onCleared }) => {
   const [messages, setMessages] = useState<Message[]>(() => reserveIds(loadChat(storageKey)));
   const [input, setInput] = useState("");
 
@@ -348,75 +337,6 @@ const AgentPanel: React.FC<Props> = ({ year, semester, onConfirm, liveTasks, sto
     }
     return false;
   };
-  // Nudges and alerts put away: "forever" once answered or removed, or the
-  // day they come back after "not now".
-  const nudgeKey = storageKey ? `${storageKey}.nudges` : undefined;
-  const [hidden, setHidden] = useState<Record<string, string>>(() => {
-    const saved = nudgeKey ? lsCache.read<unknown>(nudgeKey) : null;
-    // Before snoozing existed this was a list of keys put away for good.
-    if (Array.isArray(saved))
-      return Object.fromEntries(saved.filter((x): x is string => typeof x === "string").map((k) => [k, "forever"]));
-    if (!saved || typeof saved !== "object") return {};
-    return Object.fromEntries(Object.entries(saved).filter((e): e is [string, string] => typeof e[1] === "string"));
-  });
-  // The alert or nudge whose close button was tapped, asking when to bring it back.
-  const [asking, setAsking] = useState<string | null>(null);
-  // Kept here (instant, offline) and on the account (other devices).
-  const storeHidden = (next: HiddenMap, sync: boolean) => {
-    setHidden(next);
-    if (nudgeKey) lsCache.write(nudgeKey, next);
-    if (sync && uid) void saveHiddenNudges(uid, next).catch(() => {});
-  };
-
-  const hide = (key: string, until: "forever" | "tomorrow") => {
-    setAsking(null);
-    const now = new Date();
-    const today = ymd(now);
-    // Drop snoozes that have run out, and keep the newest entries.
-    const kept = Object.entries(hidden).filter(([k, v]) => k !== key && (v === "forever" || v > today));
-    const value =
-      until === "forever" ? "forever" : ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
-    storeHidden(Object.fromEntries([...kept, [key, value]].slice(-MAX_NUDGES)), true);
-  };
-
-  // Pick up what other devices put away: on open, and whenever the app
-  // comes back to the front.
-  const hiddenRef = useRef(hidden);
-  hiddenRef.current = hidden;
-  useEffect(() => {
-    if (!uid) return;
-    let alive = true;
-    const pull = async () => {
-      try {
-        const remote = await fetchHiddenNudges(uid);
-        if (!alive) return;
-        const merged = mergeHidden(remote, hiddenRef.current);
-        const same = (a: HiddenMap, b: HiddenMap) =>
-          Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
-        if (!same(merged, hiddenRef.current)) storeHidden(merged, false);
-        // This device had some the account didn't: share them.
-        if (!same(merged, remote)) void saveHiddenNudges(uid, merged).catch(() => {});
-      } catch {
-        // Offline or not allowed: this device's own list still works.
-      }
-    };
-    void pull();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void pull();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      alive = false;
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uid]);
-  const isHidden = (key: string) => {
-    const v = hidden[key];
-    return !!v && (v === "forever" || v > ymd(new Date()));
-  };
-  const closeNudge = (key: string) => hide(key, "forever");
-  const [nudgeSaving, setNudgeSaving] = useState(false);
 
   const [busy, setBusy] = useState(false);
   // What the agent is doing right now, streamed from the server.
@@ -469,7 +389,7 @@ const AgentPanel: React.FC<Props> = ({ year, semester, onConfirm, liveTasks, sto
     measureRef.current = measurePin;
     measurePin();
   });
-  // The log's height changes too (a nudge above the input opens or closes).
+  // The log's height changes too (the input grows, the keyboard opens).
   useEffect(() => {
     const el = listRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -656,37 +576,6 @@ const AgentPanel: React.FC<Props> = ({ year, semester, onConfirm, liveTasks, sto
     }
   };
 
-  const nudge =
-    ready && liveTasks && liveTasks.year === year && liveTasks.semester === semester
-      ? pickNudge(liveTasks.tasks, new Date(), new Set(Object.keys(hidden).filter(isHidden)))
-      : null;
-
-  // "Yes, done" marks the task done right away; the toast says so.
-  const markSubmitted = async (key: string, t: LiveTask) => {
-    if (year === null || !semester) return;
-    setNudgeSaving(true);
-    try {
-      await onConfirm(
-        {
-          id: t.id,
-          course: t.course,
-          name: t.name,
-          dueDate: t.dueDate,
-          ...(t.startTime ? { startTime: t.startTime } : {}),
-          ...(t.endTime ? { endTime: t.endTime } : {}),
-          status: "DONE",
-        },
-        year,
-        semester
-      );
-      closeNudge(key);
-    } catch {
-      // The toast already explained; leave the question up to try again.
-    } finally {
-      setNudgeSaving(false);
-    }
-  };
-
   // The newest reply's quick answers, while nothing else has been said.
   const last = messages[messages.length - 1];
   // The Assistant asks one question at a time; its likely answers are one
@@ -694,37 +583,6 @@ const AgentPanel: React.FC<Props> = ({ year, semester, onConfirm, liveTasks, sto
   const quickReplies =
     last?.role === "assistant" && !last.error ? (splitQuickReplies(last.text).groups.at(-1)?.options ?? []) : [];
   const typeOwn = () => requestAnimationFrame(() => inputRef.current?.focus());
-
-  // Asked after the close button: bring it back tomorrow, or never.
-  const snoozeChoice = (key: string) => (
-    <div className="rs-agent-snooze" dir="rtl">
-      <span className="rs-agent-snooze-q">להזכיר לך שוב?</span>
-      <button type="button" className="rs-agent-nudge-btn is-primary" onClick={() => hide(key, "tomorrow")}>
-        מחר
-      </button>
-      <button type="button" className="rs-agent-nudge-btn" onClick={() => hide(key, "forever")}>
-        לא להזכיר
-      </button>
-    </div>
-  );
-
-  // The card's top-left corner: close, which then turns into "back" while
-  // it asks when to bring the card back.
-  const cornerButton = (key: string) =>
-    asking === key ? (
-      <button type="button" className="rs-agent-corner" onClick={() => setAsking(null)} aria-label="ביטול" title="ביטול">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M9 14l-5-5 5-5" />
-          <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-        </svg>
-      </button>
-    ) : (
-      <button type="button" className="rs-agent-corner" onClick={() => setAsking(key)} aria-label="Close" title="Close">
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
-      </button>
-    );
 
   return (
     <div className="rs-agent">
@@ -1146,122 +1004,6 @@ const AgentPanel: React.FC<Props> = ({ year, semester, onConfirm, liveTasks, sto
         {messages.length > 0 && (
           <div ref={spacerRef} className="rs-agent-spacer" style={{ height: spacer }} aria-hidden="true" />
         )}
-      </div>
-
-      {/* Everything the Assistant brings up on its own, stacked right above
-          the input with one spacing: early warnings (empty chat only; each
-          opens a planning conversation) and the nudge. */}
-      <div className="rs-agent-dock">
-        {messages.length === 0 && ready && liveTasks && (() => {
-          const alerts = studyAlerts(liveTasks.tasks, blocks ?? [], new Date(), 20)
-            .filter((a) => !isHidden(a.key))
-            // One at a time: the next slides in once this one is planned or put away.
-            .slice(0, 1);
-          return alerts.length > 0 ? (
-            <div className="rs-agent-risks" dir="rtl">
-              {alerts.map((a) => (
-                // Same card as the nudge below, in the warning color.
-                <div key={a.key} className="rs-agent-nudge is-warn" dir="rtl" role="status">
-                  <span className="rs-agent-nudge-mark" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 9v4M12 17h.01" />
-                      <path d="M10.3 3.9L2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-                    </svg>
-                  </span>
-                  <div className="rs-agent-nudge-body">
-                    {asking === a.key ? (
-                      snoozeChoice(a.key)
-                    ) : (
-                      <>
-                        <p className="rs-agent-nudge-text">
-                          <span className="rs-agent-nudge-kicker">{a.label}</span>
-                          {a.title}
-                        </p>
-                        <div className="rs-agent-nudge-actions">
-                          <button
-                            type="button"
-                            className="rs-agent-nudge-btn is-primary"
-                            onClick={() => void send(a.prompt)}
-                            disabled={busy}
-                          >
-                            תכנן לי
-                          </button>
-                          <button type="button" className="rs-agent-nudge-btn" onClick={() => hide(a.key, "tomorrow")}>
-                            לא עכשיו
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  {cornerButton(a.key)}
-                </div>
-              ))}
-            </div>
-          ) : null;
-        })()}
-      {nudge && (
-        // The Assistant speaking first: one question at a time, right above
-        // the input, answered with a tap.
-        <div key={nudge.key} className="rs-agent-nudge" dir="rtl" role="status">
-          <span className="rs-agent-nudge-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-              <path d="M10 4C10.7 8.6 12.4 10.3 17 11C12.4 11.7 10.7 13.4 10 18C9.3 13.4 7.6 11.7 3 11C7.6 10.3 9.3 8.6 10 4Z" />
-              <path d="M18 14.5C18.3 16.4 19.1 17.2 21 17.5C19.1 17.8 18.3 18.6 18 20.5C17.7 18.6 16.9 17.8 15 17.5C16.9 17.2 17.7 16.4 18 14.5Z" />
-            </svg>
-          </span>
-          {asking === nudge.key ? (
-            <div className="rs-agent-nudge-body">{snoozeChoice(nudge.key)}</div>
-          ) : (
-          <div className="rs-agent-nudge-body">
-            <p className="rs-agent-nudge-text">{nudge.text}</p>
-            <div className="rs-agent-nudge-actions">
-              {nudge.kind === "submitted" ? (
-                <>
-                  <button
-                    type="button"
-                    className="rs-agent-nudge-btn is-primary"
-                    onClick={() => void markSubmitted(nudge.key, nudge.task as LiveTask)}
-                    disabled={busy || nudgeSaving}
-                  >
-                    {nudgeSaving ? "מסמן…" : "כן, סיימתי"}
-                  </button>
-                  <button
-                    type="button"
-                    className="rs-agent-nudge-btn"
-                    onClick={() => {
-                      closeNudge(nudge.key);
-                      void send(nudge.catchUp);
-                    }}
-                    disabled={busy || nudgeSaving}
-                  >
-                    עוד לא
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="rs-agent-nudge-btn is-primary"
-                    onClick={() => {
-                      closeNudge(nudge.key);
-                      void send("בוא נתכנן את השבוע הקרוב");
-                    }}
-                    disabled={busy}
-                  >
-                    בוא נתכנן
-                  </button>
-                  {/* Comes back tomorrow, while the week still has work. */}
-                  <button type="button" className="rs-agent-nudge-btn" onClick={() => hide(nudge.key, "tomorrow")}>
-                    לא עכשיו
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-          )}
-          {cornerButton(nudge.key)}
-        </div>
-      )}
       </div>
 
       <form

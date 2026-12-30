@@ -448,7 +448,6 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
           {access?.enabled && (
             <AgentPanel
               key={user.uid}
-              uid={user.uid}
               year={selectedYear}
               semester={selectedSemester}
               onConfirm={confirmProposal}
@@ -458,7 +457,6 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
                   : undefined
               }
               storageKey={`oplanner.agentChat.${user.uid}`}
-              blocks={blocks}
               onCleared={(undo) =>
                 toast.info("Chat cleared", {
                   description: "This course's conversation was removed.",
@@ -521,11 +519,11 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
           setHwPrefillStart(null);
           setHwPrefillEnd(null);
         }}
-        onSave={async (id, name, dueDate, status, year, semester, course, ignoreOverdue, startTime, endTime, notes, color) => {
+        onSave={async (id, name, dueDate, status, year, semester, course, ignoreOverdue, startTime, endTime, notes, color, lecture) => {
           const prevLocation = id && editTask
             ? { year: editTask.year, semester: editTask.semester, course: editTask.course }
             : undefined;
-          await addHomework(id, name, dueDate, status, year, semester, course, ignoreOverdue, prevLocation, startTime, endTime, notes, color);
+          await addHomework(id, name, dueDate, status, year, semester, course, ignoreOverdue, prevLocation, startTime, endTime, notes, color, undefined, lecture);
           setModalOpen(false);
           setEditTask(null);
           setAddingReminder(false);

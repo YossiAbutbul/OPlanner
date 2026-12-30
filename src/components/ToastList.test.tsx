@@ -214,6 +214,17 @@ describe("hovering a toast", () => {
     expect(queued()).toBe("Task added,Task updated");
   });
 
+  it("keeps older toasts behind the newest until the stack is held", () => {
+    mountQueue();
+    fireEvent.click(screen.getByText("fire multi"));
+    fireEvent.click(screen.getByText(TRANSIENT));
+    expect(toastOf("Task added")).toHaveClass("toast-behind");
+    expect(toastOf("Task updated")).not.toHaveClass("toast-behind");
+
+    fireEvent.pointerEnter(toastOf("Task updated"));
+    expect(document.body.querySelector(".toast-behind")).toBeNull();
+  });
+
   it("lets the rest run again when the hovered toast is closed", () => {
     mountQueue();
     fireEvent.click(screen.getByText("fire multi"));

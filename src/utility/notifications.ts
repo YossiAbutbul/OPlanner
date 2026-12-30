@@ -10,6 +10,7 @@
 //     due day. Fired by the interval scan while the app stays open.
 import { lsCache } from "../hooks/useLocalStorageCache";
 import { startOfDay, toIso } from "./dayCalendar";
+import { isLecture } from "./lectures";
 import type { HomeworkEntry } from "../types/models";
 
 const SHOWN_KEY = "oplanner.notif.shown";
@@ -125,7 +126,7 @@ export const buildReminders = (input: {
   }
 
   for (const t of tasks) {
-    if (t.status !== "PENDING") continue;
+    if (t.status !== "PENDING" || isLecture(t)) continue; // watched whenever suits
     if (t.id === "final-exam") continue; // exams come from `finals`, not tasks
     const days = dayDiff(todayMid, t.dueDate);
 

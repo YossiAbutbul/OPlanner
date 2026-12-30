@@ -4,12 +4,6 @@ import AgentPanel from "./AgentPanel";
 import { sendAgentMessage } from "../../services/agent";
 
 vi.mock("../../services/agent", () => ({ sendAgentMessage: vi.fn() }));
-// Put-away alerts sync to the account; no Firebase here.
-vi.mock("../../services/assistantPrefs", () => ({
-  fetchHiddenNudges: vi.fn().mockResolvedValue({}),
-  saveHiddenNudges: vi.fn().mockResolvedValue(undefined),
-  mergeHidden: (a: Record<string, string>, b: Record<string, string>) => ({ ...a, ...b }),
-}));
 // The app's pickers open popovers; plain inputs stand in for them here.
 vi.mock("../DatePicker", () => ({
   default: ({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) => (
@@ -93,65 +87,6 @@ describe("AgentPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(screen.getByText("Added to your tasks")).toBeInTheDocument());
     expect(onConfirm).toHaveBeenCalledWith(proposal, 2026, "A");
-  });
-
-  it("warns about a deadline with no study time and opens a plan for it", async () => {
-    send.mockResolvedValue({ reply: "When are you free?", proposals: [] });
-    const due = new Date(Date.now() + 2 * 86_400_000);
-    const iso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}`;
-    render(
-      <AgentPanel
-        year={2026}
-        semester="A"
-        onConfirm={vi.fn()}
-        liveTasks={{ year: 2026, semester: "A", tasks: [{ id: "t1", name: "מטלה 11", course: "אלגוריתמים", dueDate: iso, status: "PENDING" }] }}
-        blocks={[]}
-      />
-    );
-    expect(screen.getByText("בעוד 2 ימים · אין זמן לימוד ביומן")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /תכנן לי/ }));
-    await waitFor(() => expect(send).toHaveBeenCalled());
-    expect(send.mock.calls[0][0].message).toContain("תעזור לי לתכנן זמן למטלה 11");
-  });
-
-  it("asks whether a missed task was handed in and marks it done on yes", async () => {
-    const onConfirm = vi.fn().mockResolvedValue("t1");
-    const past = new Date(Date.now() - 86_400_000);
-    const iso = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, "0")}-${String(past.getDate()).padStart(2, "0")}`;
-    render(
-      <AgentPanel
-        year={2026}
-        semester="A"
-        onConfirm={onConfirm}
-        liveTasks={{ year: 2026, semester: "A", tasks: [{ id: "t1", name: "מטלה 11", course: "אלגוריתמים", dueDate: iso, status: "PENDING" }] }}
-      />
-    );
-    expect(screen.getByText("סיימת את מטלה 11 באלגוריתמים? התאריך היה אתמול.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "כן, סיימתי" }));
-    await waitFor(() =>
-      expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ id: "t1", status: "DONE" }), 2026, "A")
-    );
-    await waitFor(() => expect(screen.queryByText(/סיימת את מטלה 11/)).not.toBeInTheDocument());
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it("puts an alert away until tomorrow from its close button", () => {
-    const due = new Date(Date.now() + 2 * 86_400_000);
-    const iso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}`;
-    const tasks = [{ id: "t1", name: "מטלה 11", course: "אלגוריתמים", dueDate: iso, status: "PENDING" }];
-    const props = { year: 2026, semester: "A", onConfirm: vi.fn(), storageKey: "test.snooze", blocks: [] };
-    const { unmount } = render(<AgentPanel {...props} liveTasks={{ year: 2026, semester: "A", tasks }} />);
-    const label = "בעוד 2 ימים · אין זמן לימוד ביומן";
-
-    fireEvent.click(screen.getByText(label).closest(".rs-agent-nudge")!.querySelector(".rs-agent-corner")!);
-    fireEvent.click(screen.getByRole("button", { name: "מחר" }));
-    expect(screen.queryByText(label)).not.toBeInTheDocument();
-
-    // Still away after reopening today.
-    unmount();
-    render(<AgentPanel {...props} liveTasks={{ year: 2026, semester: "A", tasks }} />);
-    expect(screen.queryByText(label)).not.toBeInTheDocument();
-    localStorage.clear();
   });
 
   it("puts what you say into the field to check before sending", () => {

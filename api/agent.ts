@@ -10,7 +10,7 @@
 //   AGENT_ALLOWED_EMAILS      comma-separated emails that may use the agent, or * for every verified account
 //   FIREBASE_SERVICE_ACCOUNT  service account JSON (shared with send-reminders)
 import Anthropic from "@anthropic-ai/sdk";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, type QueryDocumentSnapshot } from "firebase-admin/firestore";
 import {
   MAX_BODY_BYTES,
   MAX_PROPOSALS,
@@ -47,6 +47,7 @@ import {
   type UsageState,
 } from "../server/agent.js";
 import { authenticate, db, json } from "../server/firebaseAdmin.js";
+import { isLectureDoc } from "../server/lectures.js";
 
 const REMINDERS = "reminders";
 
@@ -62,6 +63,22 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 // ---------------------------------------------------------------- data
+
+// What a tool sees of a stored task, on top of where it lives.
+const taskFields = (d: QueryDocumentSnapshot, course: string): Omit<TaskView, "id"> => {
+  const t = d.data();
+  return {
+    course,
+    name: typeof t.name === "string" ? t.name.slice(0, 200) : "",
+    dueDate: typeof t.dueDate === "string" ? t.dueDate : "",
+    ...(typeof t.startTime === "string" ? { startTime: t.startTime } : {}),
+    ...(typeof t.endTime === "string" ? { endTime: t.endTime } : {}),
+    ...(t.study === true ? { study: true } : {}),
+    ...(course !== REMINDERS && isLectureDoc(d.id, t.kind) ? { lecture: true } : {}),
+    // Stored as COMPLETED; the model's tools speak DONE/PENDING.
+    status: t.status === "COMPLETED" || t.status === "DONE" ? "DONE" : "PENDING",
+  };
+};
 
 // Reads one semester of the caller's planner. The uid comes from the verified
 // token only, so the model can't point a tool at someone else's data.
@@ -88,20 +105,7 @@ const semesterData = (uid: string, year: number, semester: string) => {
       const names = [...list.map((c) => c.name), REMINDERS];
       const snaps = await Promise.all(names.map((c) => db().collection(`${base}/${c}/tasks`).get()));
       return snaps.flatMap((snap, i) =>
-        snap.docs.map((d): TaskView => {
-          const t = d.data();
-          return {
-            id: d.id,
-            course: names[i],
-            name: typeof t.name === "string" ? t.name.slice(0, 200) : "",
-            dueDate: typeof t.dueDate === "string" ? t.dueDate : "",
-            ...(typeof t.startTime === "string" ? { startTime: t.startTime } : {}),
-            ...(typeof t.endTime === "string" ? { endTime: t.endTime } : {}),
-            ...(t.study === true ? { study: true } : {}),
-            // Stored as COMPLETED; the model's tools speak DONE/PENDING.
-            status: t.status === "COMPLETED" || t.status === "DONE" ? "DONE" : "PENDING",
-          };
-        })
+        snap.docs.map((d): TaskView => ({ id: d.id, ...taskFields(d, names[i]) }))
       );
     }));
 
@@ -149,20 +153,7 @@ const semesterData = (uid: string, year: number, semester: string) => {
               );
               const semName = typeof s.get("name") === "string" ? (s.get("name") as string) : s.id;
               return snaps.flatMap((snap, i) =>
-                snap.docs.map((d) => {
-                  const t = d.data();
-                  return {
-                    year: Number(y.id),
-                    semester: semName,
-                    course: names[i],
-                    name: typeof t.name === "string" ? t.name.slice(0, 200) : "",
-                    dueDate: typeof t.dueDate === "string" ? t.dueDate : "",
-                    ...(typeof t.startTime === "string" ? { startTime: t.startTime } : {}),
-                    ...(typeof t.endTime === "string" ? { endTime: t.endTime } : {}),
-                    ...(t.study === true ? { study: true } : {}),
-                    status: t.status === "COMPLETED" || t.status === "DONE" ? "DONE" : "PENDING",
-                  };
-                })
+                snap.docs.map((d) => ({ year: Number(y.id), semester: semName, ...taskFields(d, names[i]) }))
               );
             })
         );

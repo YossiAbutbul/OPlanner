@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CourseInfo, HomeworkEntry } from "../types/models";
 import { isOverdue } from "../utility/dayCalendar";
+import { isLecture } from "../utility/lectures";
 
 const REMINDERS_COURSE = "reminders";
 
@@ -85,7 +86,7 @@ export function useSemesterStats(
   const byCourse = useMemo<CourseStats[]>(
     () =>
       courses.map((course) => {
-        const list = allTasks.filter((t) => t.course === course.name);
+        const list = allTasks.filter((t) => t.course === course.name && !isLecture(t));
         const completed = list.filter((t) => t.status === "COMPLETED").length;
         const isOver = (t: HomeworkEntry) =>
           t.status === "PENDING" &&

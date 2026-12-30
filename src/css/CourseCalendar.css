@@ -355,6 +355,14 @@
   text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
 }
 
+/* A lecture is not a deadline: outline only, so tasks stand out. */
+.cal-task-lecture {
+  border-left-width: 1px;
+  background: transparent;
+  font-weight: 500;
+  color: var(--label-3);
+}
+
 /* A count that wraps to a second line falls out of the cell, so it stays on
    one line and drops to a bare "+N" in a narrow column. */
 .cal-task-more {
@@ -374,33 +382,6 @@
   .cal-more-word {
     display: inline;
   }
-}
-
-.cal-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem 1rem;
-  margin-top: 0.7rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--separator);
-  font-size: 0.72rem;
-  color: var(--label-3);
-}
-
-.cal-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.cal-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  display: inline-block;
-  border-left: none;
-  flex-shrink: 0;
-  background: var(--c, var(--label-3));
 }
 
 @keyframes cal-popover-in {
@@ -571,6 +552,12 @@
 
   .cal-task-done {
     opacity: 0.4;
+  }
+
+  .cal-task-lecture {
+    height: 2px;
+    background: var(--c);
+    opacity: 0.5;
   }
 
   .cal-task-more {

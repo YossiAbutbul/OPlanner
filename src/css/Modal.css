@@ -1,15 +1,14 @@
 .app-modal-overlay {
   position: fixed;
   inset: 0;
-  /* Dim to focus: a modal task gets a scrim plus a light blur so the page
-     recedes without disappearing. */
+  /* Dim to focus: the page behind darkens but stays sharp. */
   background: var(--scrim);
-  -webkit-backdrop-filter: blur(6px) saturate(140%);
-  backdrop-filter: blur(6px) saturate(140%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4);
+  /* The room left above the keyboard is all the dialog gets. */
+  padding: calc(var(--space-4) + var(--vvt)) var(--space-4) calc(var(--space-4) + var(--kb));
+  transition: padding var(--kb-move);
   box-sizing: border-box;
   z-index: var(--z-modal-overlay);
 }
@@ -25,7 +24,8 @@
   box-shadow: var(--shadow-lg);
   position: relative;
   box-sizing: border-box;
-  max-height: calc(100dvh - 2 * var(--space-4));
+  max-height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   /* Enter/exit springs live in Modal.tsx: scale + lift + fade together,
@@ -45,14 +45,15 @@
     /* Slide sheet up from the bottom edge instead of centering. */
     align-items: flex-end;
     /* Slightly stronger backdrop so the sheet edge reads cleanly. */
-    padding: 0;
+    padding: calc(var(--vvt) + env(safe-area-inset-top, 0px) + 0.5rem) 0 var(--kb);
   }
 
   .app-modal {
     width: 100%;
     max-width: 100%;
-    max-height: 92vh;
-    max-height: 92dvh;
+    max-height: min(92svh, 100%);
+    /* A field brought into view clears the header. */
+    scroll-padding: 4.5rem 0 1rem;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     border-left: none;
     border-right: none;
@@ -112,16 +113,6 @@
     min-height: 44px;
     padding: 0.75rem 1rem;
     font-size: var(--text-base);
-  }
-}
-
-@keyframes appModalSheetIn {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
   }
 }
 
@@ -201,7 +192,9 @@
   font-size: 0.95rem;
   line-height: 1.5;
   min-width: 0;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden would make the body a scroller of its own, and
+     anything sliding past its edge would flash a scrollbar. */
+  overflow-x: clip;
 }
 
 .app-modal-body p {
@@ -327,8 +320,7 @@
 
 /* Field labels: one style for every modal (also used by the colour
    picker and tab settings). */
-.app-modal-body label,
-.app-modal-field-label {
+.app-modal-body label {
   display: block;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -420,26 +412,6 @@
 
 .app-modal-btn-danger:hover:not(:disabled) {
   background: var(--danger-hover);
-}
-
-@keyframes appModalFade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes appModalScaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 .delete-modal-loading {
@@ -545,49 +517,6 @@
 .hw-date-trigger > svg {
   flex-shrink: 0;
   color: var(--label-2);
-}
-
-.app-modal-body label.hw-ignore-overdue {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin: 0.85rem 0 0;
-  padding: 0;
-  background: transparent;
-  border: none;
-  font-size: 0.88rem;
-  font-weight: 400;
-  color: var(--label);
-  text-transform: none;
-  letter-spacing: normal;
-  cursor: pointer;
-}
-
-.hw-ignore-overdue input[type="checkbox"] {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  flex-shrink: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  cursor: pointer;
-  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
-}
-
-.hw-ignore-overdue input[type="checkbox"]:hover {
-  border-color: var(--border-strong);
-}
-
-.hw-ignore-overdue input[type="checkbox"]:checked {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M4 8.5l3 3 5-6'/></svg>");
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 14px 14px;
 }
 
 /* ===== Shared form fields inside every modal =====
@@ -752,4 +681,160 @@
 .app-modal-note svg {
   flex: none;
   color: var(--label-3);
+}
+
+/* Editor layout, shared by every add/edit dialog: short fields share a row,
+   and with room to spare the side column (color, notes) moves beside them. */
+.app-modal .modal-date-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+  margin-top: 0.75rem;
+}
+
+.app-modal .modal-field,
+.app-modal .modal-pair { margin-top: 0.75rem; }
+
+/* Two fields share the row; the first fills it while the second is away. */
+.app-modal .modal-pair { display: flex; }
+.app-modal .modal-pair > * { flex: 1 1 0; min-width: 0; }
+.app-modal .modal-reveal-side > * { white-space: nowrap; }
+.app-modal .modal-reveal-side > .lec-error { white-space: normal; }
+
+/* Its own block, so margins inside count toward the height it opens to. */
+.app-modal .modal-reveal { display: flow-root; flex: none; }
+
+.app-modal .app-modal-body .modal-date-row label.tb-allday {
+  min-height: 42px;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.app-modal .modal-cols .hw-time-row { gap: 0.75rem; margin-top: 0.75rem; }
+.app-modal .modal-side { margin-top: 1rem; }
+
+@media (min-width: 760px) {
+  .app-modal:has(.modal-cols) {
+    width: min(720px, 94vw);
+    max-width: 720px;
+  }
+
+  .app-modal .modal-cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+
+  /* Notes take whatever height the fields leave, so both columns end level. */
+  .app-modal .modal-side {
+    display: flex;
+    flex-direction: column;
+    min-height: 15rem;
+    margin-top: 0;
+  }
+
+  .app-modal .modal-side > .ne-wrap:not(.ne-wrap-expanded),
+  .app-modal .modal-side > .ne-wrap:not(.ne-wrap-expanded) > .ne-panel-box {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .app-modal .modal-side .ne-collapsed {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+}
+
+/* Pages of one dialog. The form keeps its place while the notes page lies
+   over it, so the dialog holds its size as they trade places. */
+.modal-pages { position: relative; display: grid; }
+.modal-pages > * { grid-area: 1 / 1; min-width: 0; }
+.modal-pages.is-notes { min-height: 18.5rem; }
+
+.app-modal .app-modal-body:has(> .modal-pages) { overflow: visible; }
+
+/* Edge to edge: the page is the dialog, with no box drawn inside it. */
+.modal-notes-page {
+  position: absolute;
+  inset: -0.25rem -1.35rem -1.35rem;
+  z-index: 1;
+}
+
+.ne-wrap-page,
+.ne-wrap-page .ne-panel-box {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.ne-wrap-page .ne-inline-toolbar {
+  flex-shrink: 0;
+  padding: 0 1.1rem 0.6rem;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--separator);
+  border-radius: 0;
+}
+
+.ne-wrap-page .ne-editor { flex: 1 1 0; min-height: 0; }
+.ne-wrap-page .ne-editor .ProseMirror { padding: 1.1rem 1.35rem; }
+
+.app-modal-back { margin-inline-end: -0.15rem; }
+
+@media (max-width: 759px) {
+  /* The form is longer than the screen here; the notes page fits it. */
+  .modal-pages.is-notes {
+    height: calc(92svh - 12rem);
+    transition: height var(--kb-move);
+  }
+  .modal-pages.is-notes > .modal-main-page { height: 0; overflow: hidden; }
+}
+
+@media (max-width: 480px) {
+  .modal-notes-page { inset: -0.85rem calc(-1 * var(--space-4, 1rem)); }
+  .ne-wrap-page .ne-editor .ProseMirror { padding: 1rem; }
+
+  /* One swipeable row of tools. */
+  .ne-wrap-page .ne-inline-toolbar { padding: 0.4rem 0; }
+  .ne-wrap-page .ne-toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 0 0.75rem;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 1.5rem), transparent);
+  }
+  .ne-wrap-page .ne-toolbar > * { flex-shrink: 0; }
+}
+
+/* While typing, the buttons wait at the end of the form instead of covering
+   a third of what the keyboard leaves. */
+@media (max-width: 480px) {
+  :root[data-keyboard] .app-modal-actions {
+    position: static;
+    padding-bottom: 0.75rem;
+  }
+  :root[data-keyboard] .app-modal:has(.modal-pages.is-notes) .app-modal-actions { display: none; }
+  :root[data-keyboard] .modal-pages.is-notes {
+    min-height: 0;
+    height: calc(100svh - var(--kb) - var(--vvt) - env(safe-area-inset-top, 0px) - 7.1rem);
+  }
+}
+
+/* Short laptop screens: tighter rows, so the longest form still fits. */
+@media (min-width: 760px) and (max-height: 740px) {
+  .app-modal:has(.modal-cols) { padding-block: 0.85rem 0.9rem; }
+  .app-modal:has(.modal-cols) .app-modal-header { margin-bottom: 0.5rem; }
+  .app-modal:has(.modal-cols) .app-modal-actions { margin-top: 0.8rem; }
+  .app-modal .modal-date-row,
+  .app-modal .modal-field,
+  .app-modal .modal-pair,
+  .app-modal .modal-cols .hw-time-row { margin-top: 0.5rem; }
+  .app-modal .modal-cols label:not(.tb-allday) { margin-bottom: 0.2rem; }
 }
