@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ExternalLink, FilePlus2, Lightbulb, ListChecks, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
+import Linger from "./Linger";
 import DeleteModal from "./DeleteModal";
 import Modal from "./Modal";
 import ExamSetupModal from "./ExamSetupModal";
@@ -716,15 +717,17 @@ const ExamsPanel: React.FC<Props> = ({ activeTab }) => {
         }
       />
 
-      {sheet && (
-        <RenameSheet
-          title={sheet.title}
-          initialValue={sheet.value}
-          onSave={sheet.onSave}
-          onDelete={sheet.onDelete}
-          onClose={() => setSheet(null)}
-        />
-      )}
+      <Linger>
+        {sheet && (
+          <RenameSheet
+            title={sheet.title}
+            initialValue={sheet.value}
+            onSave={sheet.onSave}
+            onDelete={sheet.onDelete}
+            onClose={() => setSheet(null)}
+          />
+        )}
+      </Linger>
     </div>
   );
 };

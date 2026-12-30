@@ -63,9 +63,19 @@
     /* Internal scroll: the body scrolls, sticky header/footer pin. */
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    /* Rises from the bottom edge and leaves the same way (Modal.tsx). */
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.2);
+    /* Rises from the bottom edge and leaves the same way (useSheet.ts). */
+    transition: translate 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+    will-change: transform, translate;
   }
+
+  .app-modal[data-stage="in"],
+  .app-modal[data-stage="out"] { translate: 0 100%; }
+
+  .app-modal[data-stage="out"] { transition-duration: 0.3s; }
+
+  /* As in keyboard.ts, which hears of the keyboard a moment after it set off. */
+  .app-modal[data-riding] { transition: translate 0.285s cubic-bezier(0.2, 0, 0, 1) -0.035s; }
 
   /* Sticky header bar: title + close stay locked at the top of the sheet
      while the body scrolls. It is also the drag handle for swipe-to-dismiss,

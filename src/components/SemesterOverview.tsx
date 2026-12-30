@@ -4,6 +4,7 @@ import { useToast } from "../context/ToastContext";
 import { parseIcs, IcsEvent } from "../utility/parseIcs";
 import { courseColor } from "../utility/courseColor";
 import { FINAL_TASK_ID } from "../services/homework";
+import Linger from "./Linger";
 import CourseCalendar from "./CourseCalendar";
 import DayTasksModal from "./DayTasksModal";
 import DeleteModal from "./DeleteModal";
@@ -524,83 +525,89 @@ const SemesterOverview: React.FC<Props> = ({
         </>
       )}
 
-      {taskModalOpen && (
-        <Suspense fallback={null}>
-          <HomeworkModal
-            isOpen={taskModalOpen}
-            onClose={() => {
-              setTaskModalOpen(false);
-              setTaskPrefillDate(null);
-              setTaskEditTask(null);
+      <Linger>
+        {taskModalOpen && (
+          <Suspense fallback={null}>
+            <HomeworkModal
+              isOpen={taskModalOpen}
+              onClose={() => {
+                setTaskModalOpen(false);
+                setTaskPrefillDate(null);
+                setTaskEditTask(null);
+              }}
+              onSave={handleSaveTask}
+              selectedCourseData={{ year, semester: semesterKey }}
+              editHomework={taskEditTask}
+              onDelete={
+                taskEditTask
+                  ? async () => {
+                      const t = taskEditTask;
+                      await removeHomework(t.id, t.year, t.semester, t.course);
+                      toast.success(`Deleted “${t.name}”`, {
+                        description: `Removed from ${t.course}.`,
+                      });
+                    }
+                  : undefined
+              }
+              prefilledDueDate={taskPrefillDate}
+              isLoading={isLoadingAction}
+              // A linked course's task keeps its course: it can't move into
+              // this semester's courses.
+              availableCourses={
+                taskEditTask && linkOf(taskEditTask.course) ? undefined : courses.map((c) => c.name)
+              }
+            />
+          </Suspense>
+        )}
+      </Linger>
+
+      <Linger>
+        {dayModalDate && (
+          <DayTasksModal
+            isOpen={!!dayModalDate}
+            date={dayModalDate}
+            tasks={shownTasks.filter((t) => t.dueDate === dayModalDate)}
+            showCourse
+            onClose={() => setDayModalDate(null)}
+            onAdd={() => {
+              setTaskPrefillDate(dayModalDate);
+              setDayModalDate(null);
+              setTaskModalOpen(true);
             }}
-            onSave={handleSaveTask}
-            selectedCourseData={{ year, semester: semesterKey }}
-            editHomework={taskEditTask}
-            onDelete={
-              taskEditTask
-                ? async () => {
-                    const t = taskEditTask;
-                    await removeHomework(t.id, t.year, t.semester, t.course);
-                    toast.success(`Deleted “${t.name}”`, {
-                      description: `Removed from ${t.course}.`,
-                    });
-                  }
-                : undefined
-            }
-            prefilledDueDate={taskPrefillDate}
-            isLoading={isLoadingAction}
-            // A linked course's task keeps its course: it can't move into
-            // this semester's courses.
-            availableCourses={
-              taskEditTask && linkOf(taskEditTask.course) ? undefined : courses.map((c) => c.name)
-            }
+            onEdit={(t) => {
+              setTaskEditTask(t);
+              setDayModalDate(null);
+              setTaskModalOpen(true);
+            }}
+            onDelete={(t) => setConfirmDelete(t)}
           />
-        </Suspense>
-      )}
+        )}
+      </Linger>
 
-      {dayModalDate && (
-        <DayTasksModal
-          isOpen={!!dayModalDate}
-          date={dayModalDate}
-          tasks={shownTasks.filter((t) => t.dueDate === dayModalDate)}
-          showCourse
-          onClose={() => setDayModalDate(null)}
-          onAdd={() => {
-            setTaskPrefillDate(dayModalDate);
-            setDayModalDate(null);
-            setTaskModalOpen(true);
-          }}
-          onEdit={(t) => {
-            setTaskEditTask(t);
-            setDayModalDate(null);
-            setTaskModalOpen(true);
-          }}
-          onDelete={(t) => setConfirmDelete(t)}
-        />
-      )}
-
-      {confirmDelete && (
-        <DeleteModal
-          isOpen={!!confirmDelete}
-          onClose={() => setConfirmDelete(null)}
-          onConfirm={async () => {
-            const t = confirmDelete;
-            await removeHomework(t.id, t.year, t.semester, t.course);
-            setConfirmDelete(null);
-            toast.success(`Deleted “${t.name}”`, {
-              description: `Removed from ${t.course}.`,
-            });
-            if (dayModalDate) {
-              const remaining = shownTasks.filter(
-                (x) => x.dueDate === dayModalDate && x.id !== t.id
-              );
-              if (remaining.length === 0) setDayModalDate(null);
-            }
-          }}
-          title="Confirm Delete"
-          message={`Delete "${confirmDelete.name}"? This cannot be undone.`}
-        />
-      )}
+      <Linger>
+        {confirmDelete && (
+          <DeleteModal
+            isOpen={!!confirmDelete}
+            onClose={() => setConfirmDelete(null)}
+            onConfirm={async () => {
+              const t = confirmDelete;
+              await removeHomework(t.id, t.year, t.semester, t.course);
+              setConfirmDelete(null);
+              toast.success(`Deleted “${t.name}”`, {
+                description: `Removed from ${t.course}.`,
+              });
+              if (dayModalDate) {
+                const remaining = shownTasks.filter(
+                  (x) => x.dueDate === dayModalDate && x.id !== t.id
+                );
+                if (remaining.length === 0) setDayModalDate(null);
+              }
+            }}
+            title="Confirm Delete"
+            message={`Delete "${confirmDelete.name}"? This cannot be undone.`}
+          />
+        )}
+      </Linger>
     </div>
   );
 };

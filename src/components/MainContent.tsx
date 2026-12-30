@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect, useMemo } from "react";
+import Linger from "./Linger";
 import OverviewStats from "./SemesterOverview/OverviewStats";
 import HomeworkTable from "./HomeworkTable";
 import SemesterOverview from "./SemesterOverview";
@@ -569,153 +570,165 @@ const MainContent: React.FC<MainContentProps> = ({
         )}
       </div>
 
-      {icsEvents && (
-        <ImportCalendarModal
-          isOpen={!!icsEvents}
-          onClose={() => setIcsEvents(null)}
-          events={icsEvents}
-          onDone={onYearsChanged}
-        />
-      )}
-
-      {isHomeworkModalOpen && (
-        <Suspense fallback={null}>
-          <HomeworkModal
-            isOpen={isHomeworkModalOpen}
-            onClose={() => {
-              setHomeworkModalOpen(false);
-              setPrefillDate(null);
-              setPrefillLecture(null);
-              setEditTask(null);
-            }}
-            onSave={handleSaveHomework}
-            selectedCourseData={activeTab}
-            editHomework={editTask}
-            prefilledDueDate={prefillDate}
-            prefilledLecture={prefillLecture}
-            isLoading={isLoadingAction}
-            availableCourses={(activeTab
-              // Tasks save to the active course's own semester, which for a
-              // linked course isn't the one on screen: offer its courses.
-              ? years
-                  .find((y) => y.year === activeTab.year)
-                  ?.semesters.find((s) => s.key === activeTab.semester || s.name === activeTab.semester)
-              : currentSemester
-            )?.courses.map((c) => c.name)}
+      <Linger>
+        {icsEvents && (
+          <ImportCalendarModal
+            isOpen={!!icsEvents}
+            onClose={() => setIcsEvents(null)}
+            events={icsEvents}
+            onDone={onYearsChanged}
           />
-        </Suspense>
-      )}
+        )}
+      </Linger>
 
-      {dayModalDate && activeTab && (
-        <DayTasksModal
-          isOpen={!!dayModalDate}
-          date={dayModalDate}
-          tasks={filteredHomework.filter((t) => t.dueDate === dayModalDate)}
-          onClose={() => setDayModalDate(null)}
-          onAdd={() => {
-            setPrefillDate(dayModalDate);
-            setDayModalDate(null);
-            setHomeworkModalOpen(true);
-          }}
-          onEdit={(t) => {
-            setEditTask(t);
-            setDayModalDate(null);
-            setHomeworkModalOpen(true);
-          }}
-          onDelete={(t) => setConfirmDelete(t)}
-        />
-      )}
+      <Linger>
+        {isHomeworkModalOpen && (
+          <Suspense fallback={null}>
+            <HomeworkModal
+              isOpen={isHomeworkModalOpen}
+              onClose={() => {
+                setHomeworkModalOpen(false);
+                setPrefillDate(null);
+                setPrefillLecture(null);
+                setEditTask(null);
+              }}
+              onSave={handleSaveHomework}
+              selectedCourseData={activeTab}
+              editHomework={editTask}
+              prefilledDueDate={prefillDate}
+              prefilledLecture={prefillLecture}
+              isLoading={isLoadingAction}
+              availableCourses={(activeTab
+                // Tasks save to the active course's own semester, which for a
+                // linked course isn't the one on screen: offer its courses.
+                ? years
+                    .find((y) => y.year === activeTab.year)
+                    ?.semesters.find((s) => s.key === activeTab.semester || s.name === activeTab.semester)
+                : currentSemester
+              )?.courses.map((c) => c.name)}
+            />
+          </Suspense>
+        )}
+      </Linger>
 
-      {confirmDelete && (
-        <DeleteModal
-          isOpen={!!confirmDelete}
-          onClose={() => setConfirmDelete(null)}
-          onConfirm={async () => {
-            const t = confirmDelete;
-            await removeHomework(t.id, t.year, t.semester, t.course);
-            setConfirmDelete(null);
-            toast.success(`Deleted “${t.name}”`, {
-              description: `Removed from ${t.course}.`,
-            });
-            // if the day has no more tasks, close the day modal
-            if (dayModalDate) {
-              const remaining = filteredHomework.filter(
-                (x) => x.dueDate === dayModalDate && x.id !== t.id
-              );
-              if (remaining.length === 0) setDayModalDate(null);
-            }
-          }}
-          title="Confirm Delete"
-          message={`Delete "${confirmDelete.name}"? This cannot be undone.`}
-        />
-      )}
+      <Linger>
+        {dayModalDate && activeTab && (
+          <DayTasksModal
+            isOpen={!!dayModalDate}
+            date={dayModalDate}
+            tasks={filteredHomework.filter((t) => t.dueDate === dayModalDate)}
+            onClose={() => setDayModalDate(null)}
+            onAdd={() => {
+              setPrefillDate(dayModalDate);
+              setDayModalDate(null);
+              setHomeworkModalOpen(true);
+            }}
+            onEdit={(t) => {
+              setEditTask(t);
+              setDayModalDate(null);
+              setHomeworkModalOpen(true);
+            }}
+            onDelete={(t) => setConfirmDelete(t)}
+          />
+        )}
+      </Linger>
 
-      {tabSettings && (
-        <TabSettingsModal
-          isOpen={!!tabSettings}
-          title={
-            tabSettings.kind === "year"
-              ? "Year settings"
-              : tabSettings.kind === "semester"
-              ? "Semester settings"
-              : "Course settings"
-          }
-          label={
-            tabSettings.kind === "year"
-              ? String(tabSettings.year)
-              : tabSettings.kind === "semester"
-              ? tabSettings.semester
-              : capitalizeWords(tabSettings.course)
-          }
-          currentColor={tabSettings.color}
-          onClose={() => setTabSettings(null)}
-          onSave={async (color) => {
-            try {
-              if (tabSettings.kind === "year") {
-                await onUpdateYearColor(tabSettings.year, color);
-              } else if (tabSettings.kind === "semester") {
-                await onUpdateSemesterColor(
-                  tabSettings.year,
-                  tabSettings.semester,
-                  color
+      <Linger>
+        {confirmDelete && (
+          <DeleteModal
+            isOpen={!!confirmDelete}
+            onClose={() => setConfirmDelete(null)}
+            onConfirm={async () => {
+              const t = confirmDelete;
+              await removeHomework(t.id, t.year, t.semester, t.course);
+              setConfirmDelete(null);
+              toast.success(`Deleted “${t.name}”`, {
+                description: `Removed from ${t.course}.`,
+              });
+              // if the day has no more tasks, close the day modal
+              if (dayModalDate) {
+                const remaining = filteredHomework.filter(
+                  (x) => x.dueDate === dayModalDate && x.id !== t.id
                 );
-              } else {
-                await onUpdateCourseColor(
-                  tabSettings.year,
-                  tabSettings.semester,
-                  tabSettings.course,
-                  color
-                );
+                if (remaining.length === 0) setDayModalDate(null);
               }
-              toast.success(color ? "Color updated" : "Color reset", {
-                description: color
-                  ? "This tab now uses the colour you picked."
-                  : "This tab is back to its default colour.",
-              });
-            } catch (err) {
-              toast.error("Couldn't change the colour", {
-                description: err instanceof Error ? err.message : "Something went wrong.",
-              });
-              throw err;
+            }}
+            title="Confirm Delete"
+            message={`Delete "${confirmDelete.name}"? This cannot be undone.`}
+          />
+        )}
+      </Linger>
+
+      <Linger>
+        {tabSettings && (
+          <TabSettingsModal
+            isOpen={!!tabSettings}
+            title={
+              tabSettings.kind === "year"
+                ? "Year settings"
+                : tabSettings.kind === "semester"
+                ? "Semester settings"
+                : "Course settings"
             }
-          }}
-        />
-      )}
+            label={
+              tabSettings.kind === "year"
+                ? String(tabSettings.year)
+                : tabSettings.kind === "semester"
+                ? tabSettings.semester
+                : capitalizeWords(tabSettings.course)
+            }
+            currentColor={tabSettings.color}
+            onClose={() => setTabSettings(null)}
+            onSave={async (color) => {
+              try {
+                if (tabSettings.kind === "year") {
+                  await onUpdateYearColor(tabSettings.year, color);
+                } else if (tabSettings.kind === "semester") {
+                  await onUpdateSemesterColor(
+                    tabSettings.year,
+                    tabSettings.semester,
+                    color
+                  );
+                } else {
+                  await onUpdateCourseColor(
+                    tabSettings.year,
+                    tabSettings.semester,
+                    tabSettings.course,
+                    color
+                  );
+                }
+                toast.success(color ? "Color updated" : "Color reset", {
+                  description: color
+                    ? "This tab now uses the colour you picked."
+                    : "This tab is back to its default colour.",
+                });
+              } catch (err) {
+                toast.error("Couldn't change the colour", {
+                  description: err instanceof Error ? err.message : "Something went wrong.",
+                });
+                throw err;
+              }
+            }}
+          />
+        )}
+      </Linger>
 
 
-      {confirmDeleteYear !== null && (
-        <DeleteModal
-          isOpen={confirmDeleteYear !== null}
-          onClose={() => setConfirmDeleteYear(null)}
-          onConfirm={async () => {
-            const y = confirmDeleteYear;
-            if (y !== null) await onDeleteYear(y);
-            setConfirmDeleteYear(null);
-          }}
-          title="Delete year"
-          message={`Delete year ${confirmDeleteYear} and all its semesters, courses, and tasks? This cannot be undone.`}
-        />
-      )}
+      <Linger>
+        {confirmDeleteYear !== null && (
+          <DeleteModal
+            isOpen={confirmDeleteYear !== null}
+            onClose={() => setConfirmDeleteYear(null)}
+            onConfirm={async () => {
+              const y = confirmDeleteYear;
+              if (y !== null) await onDeleteYear(y);
+              setConfirmDeleteYear(null);
+            }}
+            title="Delete year"
+            message={`Delete year ${confirmDeleteYear} and all its semesters, courses, and tasks? This cannot be undone.`}
+          />
+        )}
+      </Linger>
     </div>
   );
 };

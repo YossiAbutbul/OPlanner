@@ -10,6 +10,8 @@ import {
 import { ChevronLeft, X } from "lucide-react";
 import { SPRING_DEFAULT, SPRING_SHEET, project } from "../utility/motion";
 import { useBackLayer } from "../hooks/useBackButton";
+import { useLinger } from "../hooks/useLinger";
+import { useSheet } from "../hooks/useSheet";
 import "../css/Modal.css";
 
 const SHEET_QUERY = "(max-width: 480px)";
@@ -40,11 +42,17 @@ interface ModalProps {
   onBack?: () => void;
 }
 
+// What a closing dialog showed: whoever opened it may have moved on already.
+const Frozen = React.memo(
+  ({ children }: { frozen: boolean; children: React.ReactNode }) => <>{children}</>,
+  (_, next) => next.frozen
+);
+
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const Modal: React.FC<ModalProps> = ({
-  isOpen,
+  isOpen: asked,
   onClose,
   title,
   children,
@@ -53,9 +61,11 @@ const Modal: React.FC<ModalProps> = ({
   onBack,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
-  // Element that had focus before modal opened — restored on close so the
-  // user lands back on their trigger button instead of <body>.
-  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const linger = useLinger();
+  const isOpen = asked && linger.open;
+  const isSheet = useIsSheet();
+  const reduceMotion = useReducedMotion();
+  const { stage, riding, thrown, opener, throwOut } = useSheet(isOpen, isSheet && !reduceMotion);
 
   const onBackRef = useRef(onBack);
   useEffect(() => {
@@ -68,24 +78,9 @@ const Modal: React.FC<ModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
-    prevFocusRef.current = document.activeElement as HTMLElement | null;
-
     // Lock body scroll while modal is open.
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-
-    // Focus the first focusable element inside the modal (skip the close
-    // button if there's anything else interactive — close button focus on
-    // open is jarring).
-    requestAnimationFrame(() => {
-      const root = modalRef.current;
-      // A field with autoFocus already has it.
-      if (!root || root.contains(document.activeElement)) return;
-      const focusables = root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-      const first = focusables.length > 1 ? focusables[1] : focusables[0];
-      // Still on its way in: scrolling to it would throw the page about.
-      first?.focus({ preventScroll: true });
-    });
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -120,16 +115,34 @@ const Modal: React.FC<ModalProps> = ({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
-      // Restore focus to the trigger that opened the modal.
-      prevFocusRef.current?.focus?.();
     };
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    // Focus the first focusable element inside the modal (skip the close
+    // button if there's anything else interactive: close button focus on
+    // open is jarring).
+    requestAnimationFrame(() => {
+      const root = modalRef.current;
+      // A field with autoFocus already has it.
+      if (!root || root.contains(document.activeElement)) return;
+      const focusables = root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+      const first = focusables.length > 1 ? focusables[1] : focusables[0];
+      // Still on its way in: scrolling to it would throw the page about.
+      first?.focus({ preventScroll: true });
+    });
+    return () => {
+      // Off the field at once, so the keyboard leaves with the dialog, and
+      // back to the button that opened it.
+      (document.activeElement as HTMLElement | null)?.blur();
+      (opener as HTMLElement | null)?.focus?.({ preventScroll: true });
+    };
+  }, [isOpen, opener]);
 
   // Close only when both mousedown AND click happen on the overlay (not when
   // a text selection drag started inside the modal and released on overlay).
   const downOnOverlayRef = useRef(false);
-  const isSheet = useIsSheet();
-  const reduceMotion = useReducedMotion();
   const dragControls = useDragControls();
 
   // Swipe-to-dismiss: decide from where the flick would come to rest, not
@@ -137,17 +150,20 @@ const Modal: React.FC<ModalProps> = ({
   const onSheetDragEnd = (_: unknown, info: PanInfo) => {
     const height = modalRef.current?.offsetHeight ?? 400;
     const restingY = info.offset.y + project(info.velocity.y);
-    if (restingY > height * 0.5) onClose();
+    if (restingY > height * 0.5) {
+      throwOut();
+      onClose();
+    }
   };
 
   const panel = reduceMotion
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
     : isSheet
       ? {
-          initial: { y: "100%" },
-          // Opened by a tap, so no bounce: that's for letting go of a drag.
-          animate: { y: 0, transition: SPRING_DEFAULT },
-          exit: { y: "100%" },
+          // Only a drag: Modal.css brings it in and takes it out.
+          initial: { y: 0 },
+          animate: { y: 0 },
+          exit: thrown ? { y: "100%" } : { y: 0, transition: { duration: 0 } },
         }
       : {
           initial: { opacity: 0, scale: 0.94, y: 12 },
@@ -156,13 +172,14 @@ const Modal: React.FC<ModalProps> = ({
         };
 
   return createPortal(
-    <AnimatePresence>
-      {isOpen && (
+    <AnimatePresence onExitComplete={() => !linger.open && linger.gone()}>
+      {stage !== "closed" && (
     <motion.div
       key="overlay"
       className="app-modal-overlay"
       initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
+      // It takes the sheet with it, so it goes last.
+      animate={stage === "out" ? { opacity: 0, transition: { duration: 0.28, ease: "easeIn" } } : { opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       onMouseDown={(e) => {
@@ -178,6 +195,8 @@ const Modal: React.FC<ModalProps> = ({
       <motion.div
         ref={modalRef}
         className="app-modal"
+        data-stage={stage}
+        data-riding={riding || undefined}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
@@ -194,6 +213,7 @@ const Modal: React.FC<ModalProps> = ({
         dragMomentum={false}
         onDragEnd={onSheetDragEnd}
       >
+        <Frozen frozen={stage === "leaving" || stage === "out"}>
         {/* Header wraps title + close so they stick together at the top of
             the sheet on mobile (where the body scrolls). Empty title still
             renders the bar so the close button is always present. */}
@@ -221,6 +241,7 @@ const Modal: React.FC<ModalProps> = ({
         </div>
         <div className="app-modal-body">{children}</div>
         {footer && <div className="app-modal-actions">{footer}</div>}
+        </Frozen>
       </motion.div>
     </motion.div>
       )}

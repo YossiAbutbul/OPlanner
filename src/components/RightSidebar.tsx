@@ -14,6 +14,7 @@ import { applyWeights, withAutoExam } from "../utility/gradeSheet";
 // their chunks fetch on first interaction instead of in the initial bundle.
 const HomeworkModal = lazy(() => import("./HomeworkModal"));
 const TimeBlockModal = lazy(() => import("./TimeBlockModal"));
+import Linger from "./Linger";
 import AgentPanel from "./RightSidebar/AgentPanel";
 import WaitlistPanel from "./RightSidebar/WaitlistPanel";
 import DayPanel from "./RightSidebar/DayPanel";
@@ -489,98 +490,102 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
         />
       )}
 
-      {modalOpen && (
-        <Suspense fallback={null}>
-      <HomeworkModal
-        isOpen={modalOpen}
-        onClose={() => {
-          setModalOpen(false);
-          setEditTask(null);
-          setHwPrefillDate(null);
-          setHwPrefillStart(null);
-          setHwPrefillEnd(null);
-        }}
-        onSave={async (id, name, dueDate, status, year, semester, course, ignoreOverdue, startTime, endTime, notes, color, lecture) => {
-          const prevLocation = id && editTask
-            ? { year: editTask.year, semester: editTask.semester, course: editTask.course }
-            : undefined;
-          await addHomework(id, name, dueDate, status, year, semester, course, ignoreOverdue, prevLocation, startTime, endTime, notes, color, undefined, lecture);
-          setModalOpen(false);
-          setEditTask(null);
-          setHwPrefillDate(null);
-          setHwPrefillStart(null);
-          setHwPrefillEnd(null);
-          toast.success(id ? "Task updated" : "Task added", {
-            description: `${name}\nDue ${dueDate} · ${course}`,
-          });
-        }}
-        editHomework={editTask}
-        note={editTask && otherSemesterLabel(editTask) ? `From another semester: ${otherSemesterLabel(editTask)}` : null}
-        onDelete={editTask ? async () => {
-          const name = editTask.name;
-          await removeHomework(editTask.id, editTask.year, editTask.semester, editTask.course);
-          setAllSemesterTasks((prev) => prev.filter((x) => x.id !== editTask.id));
-          toast.success(`Deleted “${name}”`, {
-            description: `Removed from ${editTask.course}.`,
-          });
-        } : undefined}
-        selectedCourseData={
-          editTask
-            ? { year: editTask.year, semester: editTask.semester, course: selectedCourse ?? undefined }
-            : selectedYear !== null && selectedSemester
-              ? {
-                  year: selectedYear,
-                  semester: selectedSemester,
-                  course: selectedCourse ?? undefined,
-                }
-              : null
-        }
-        prefilledDueDate={hwPrefillDate}
-        prefilledStartTime={hwPrefillStart}
-        prefilledEndTime={hwPrefillEnd}
-        isLoading={false}
-        availableCourses={
-          selectedYear !== null && selectedSemester
-            ? (years
-                .find((y) => y.year === (editTask?.year ?? selectedYear))
-                ?.semesters.find((s) => s.name === (editTask?.semester ?? selectedSemester) || s.key === (editTask?.semester ?? selectedSemester))
-                ?.courses.map((c) => c.name) ?? [])
-            : undefined
-        }
-      />
-        </Suspense>
-      )}
+      <Linger>
+        {modalOpen && (
+          <Suspense fallback={null}>
+        <HomeworkModal
+          isOpen={modalOpen}
+          onClose={() => {
+            setModalOpen(false);
+            setEditTask(null);
+            setHwPrefillDate(null);
+            setHwPrefillStart(null);
+            setHwPrefillEnd(null);
+          }}
+          onSave={async (id, name, dueDate, status, year, semester, course, ignoreOverdue, startTime, endTime, notes, color, lecture) => {
+            const prevLocation = id && editTask
+              ? { year: editTask.year, semester: editTask.semester, course: editTask.course }
+              : undefined;
+            await addHomework(id, name, dueDate, status, year, semester, course, ignoreOverdue, prevLocation, startTime, endTime, notes, color, undefined, lecture);
+            setModalOpen(false);
+            setEditTask(null);
+            setHwPrefillDate(null);
+            setHwPrefillStart(null);
+            setHwPrefillEnd(null);
+            toast.success(id ? "Task updated" : "Task added", {
+              description: `${name}\nDue ${dueDate} · ${course}`,
+            });
+          }}
+          editHomework={editTask}
+          note={editTask && otherSemesterLabel(editTask) ? `From another semester: ${otherSemesterLabel(editTask)}` : null}
+          onDelete={editTask ? async () => {
+            const name = editTask.name;
+            await removeHomework(editTask.id, editTask.year, editTask.semester, editTask.course);
+            setAllSemesterTasks((prev) => prev.filter((x) => x.id !== editTask.id));
+            toast.success(`Deleted “${name}”`, {
+              description: `Removed from ${editTask.course}.`,
+            });
+          } : undefined}
+          selectedCourseData={
+            editTask
+              ? { year: editTask.year, semester: editTask.semester, course: selectedCourse ?? undefined }
+              : selectedYear !== null && selectedSemester
+                ? {
+                    year: selectedYear,
+                    semester: selectedSemester,
+                    course: selectedCourse ?? undefined,
+                  }
+                : null
+          }
+          prefilledDueDate={hwPrefillDate}
+          prefilledStartTime={hwPrefillStart}
+          prefilledEndTime={hwPrefillEnd}
+          isLoading={false}
+          availableCourses={
+            selectedYear !== null && selectedSemester
+              ? (years
+                  .find((y) => y.year === (editTask?.year ?? selectedYear))
+                  ?.semesters.find((s) => s.name === (editTask?.semester ?? selectedSemester) || s.key === (editTask?.semester ?? selectedSemester))
+                  ?.courses.map((c) => c.name) ?? [])
+              : undefined
+          }
+        />
+          </Suspense>
+        )}
+      </Linger>
 
-      {tbModalOpen && (
-        <Suspense fallback={null}>
-      <TimeBlockModal
-        isOpen={tbModalOpen}
-        onClose={() => {
-          setTbModalOpen(false);
-          setTbInitial(null);
-        }}
-        onSave={async (b) => {
-          await saveBlock(b);
-          toast.success(b.id ? "Time block updated" : "Time block added", {
-            description: `${b.date} · ${b.startTime}–${b.endTime}`,
-          });
-        }}
-        onDelete={async (id) => {
-          await removeBlock(id);
-        }}
-        initial={tbInitial}
-        availableCourses={
-          selectedCourse === null && selectedYear !== null && selectedSemester
-            ? (years
-                .find((y) => y.year === selectedYear)
-                ?.semesters.find((s) => s.name === selectedSemester || s.key === selectedSemester)
-                ?.courses.map((c) => c.name) ?? [])
-            : undefined
-        }
-        defaultCourse={selectedCourse ?? undefined}
-      />
-        </Suspense>
-      )}
+      <Linger>
+        {tbModalOpen && (
+          <Suspense fallback={null}>
+        <TimeBlockModal
+          isOpen={tbModalOpen}
+          onClose={() => {
+            setTbModalOpen(false);
+            setTbInitial(null);
+          }}
+          onSave={async (b) => {
+            await saveBlock(b);
+            toast.success(b.id ? "Time block updated" : "Time block added", {
+              description: `${b.date} · ${b.startTime}–${b.endTime}`,
+            });
+          }}
+          onDelete={async (id) => {
+            await removeBlock(id);
+          }}
+          initial={tbInitial}
+          availableCourses={
+            selectedCourse === null && selectedYear !== null && selectedSemester
+              ? (years
+                  .find((y) => y.year === selectedYear)
+                  ?.semesters.find((s) => s.name === selectedSemester || s.key === selectedSemester)
+                  ?.courses.map((c) => c.name) ?? [])
+              : undefined
+          }
+          defaultCourse={selectedCourse ?? undefined}
+        />
+          </Suspense>
+        )}
+      </Linger>
     </aside>
   );
 };

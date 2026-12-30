@@ -12,6 +12,7 @@ import { SPRING_SNAPPY } from "../utility/motion";
 // flipping this back to `true` restores it instantly without re-plumbing.
 const FOCUS_TAB_ENABLED = false;
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
+import Linger from "./Linger";
 import InstallHelpModal from "./InstallHelpModal";
 import UpdateRow from "./UpdateRow";
 import Avatar from "./Avatar";
@@ -616,42 +617,48 @@ const Sidebar: React.FC<SidebarProps> = ({
           document.body
         )}
 
-      {editing && canManage && (() => {
-        const c = courses.find((co) => co.name === editing);
-        const explicit = c?.color;
-        return (
-          <CourseEditModal
-            isOpen={!!editing}
-            currentName={editing}
-            currentColor={courseColor(editing, explicit)}
-            hasExplicitColor={!!explicit}
-            taken={courses.filter((co) => co.name !== editing).map((co) => co.name)}
-            onClose={() => setEditing(null)}
-            onSave={handleEditSave}
+      <Linger>
+        {editing && canManage && (() => {
+          const c = courses.find((co) => co.name === editing);
+          const explicit = c?.color;
+          return (
+            <CourseEditModal
+              isOpen={!!editing}
+              currentName={editing}
+              currentColor={courseColor(editing, explicit)}
+              hasExplicitColor={!!explicit}
+              taken={courses.filter((co) => co.name !== editing).map((co) => co.name)}
+              onClose={() => setEditing(null)}
+              onSave={handleEditSave}
+            />
+          );
+        })()}
+      </Linger>
+
+      <Linger>
+        {linking && canManage && (
+          <LinkCourseModal
+            isOpen={!!linking}
+            course={linking}
+            from={{ year: selectedYear!, semester: semesterKey! }}
+            years={years}
+            onClose={() => setLinking(null)}
+            onConfirm={handleLink}
           />
-        );
-      })()}
+        )}
+      </Linger>
 
-      {linking && canManage && (
-        <LinkCourseModal
-          isOpen={!!linking}
-          course={linking}
-          from={{ year: selectedYear!, semester: semesterKey! }}
-          years={years}
-          onClose={() => setLinking(null)}
-          onConfirm={handleLink}
-        />
-      )}
-
-      {confirmDelete && (
-        <DeleteModal
-          isOpen={!!confirmDelete}
-          onClose={() => setConfirmDelete(null)}
-          onConfirm={handleDelete}
-          title="Delete course"
-          message={`Delete "${confirmDelete}" and all its tasks? This cannot be undone.`}
-        />
-      )}
+      <Linger>
+        {confirmDelete && (
+          <DeleteModal
+            isOpen={!!confirmDelete}
+            onClose={() => setConfirmDelete(null)}
+            onConfirm={handleDelete}
+            title="Delete course"
+            message={`Delete "${confirmDelete}" and all its tasks? This cannot be undone.`}
+          />
+        )}
+      </Linger>
 
       <Modal
         isOpen={confirmSignOut}

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Check, CheckCheck, Link2, ListPlus, Play, Plus, Video } from "lucide-react";
 import Modal from "./Modal";
+import Linger from "./Linger";
 import FieldLabel, { fieldProps } from "./FieldLabel";
 import LectureCard from "./LectureCard";
 import LectureSetupModal from "./LectureSetupModal";
@@ -131,7 +132,7 @@ const LecturesPanel: React.FC<Props> = ({ activeTab, lectures, loading, finalDat
             Add lectures
           </button>
         </div>
-        {setup}
+        <Linger>{setup}</Linger>
       </>
     );
   }
@@ -216,10 +217,12 @@ const LecturesPanel: React.FC<Props> = ({ activeTab, lectures, loading, finalDat
           })}
         </ul>
       </section>
-      {setup}
-      {linkOpen && (
-        <LinkModal value={meta.recordingsUrl ?? ""} onSave={saveUrl} onClose={() => setLinkOpen(false)} />
-      )}
+      <Linger>{setup}</Linger>
+      <Linger>
+        {linkOpen && (
+          <LinkModal value={meta.recordingsUrl ?? ""} onSave={saveUrl} onClose={() => setLinkOpen(false)} />
+        )}
+      </Linger>
     </div>
   );
 };

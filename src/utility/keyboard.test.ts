@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { KEYBOARD_MOVED, visibleBottom, watchKeyboard } from "./keyboard";
+import { KEYBOARD_MOVED, visibleBottom, watchKeyboard, withKeyboard } from "./keyboard";
 
 const kb = () => document.documentElement.style.getPropertyValue("--kb");
 
@@ -178,6 +178,41 @@ describe("watchKeyboard", () => {
       // Closed with the phone's back button: the field keeps its focus.
       ownShow(0);
       expect(kb()).toBe("0px");
+    });
+
+    it("brings a sheet up and takes it down as the keyboard sets off", () => {
+      Object.defineProperty(navigator, "userActivation", { value: { isActive: true }, configurable: true });
+      document.body.innerHTML = "<div class='app-modal' data-stage='in'><input id='a'></div>";
+      const sheet = document.querySelector<HTMLElement>(".app-modal")!;
+      const carried = { cancel: vi.fn(), onfinish: null as null | (() => void) };
+      sheet.animate = vi.fn(() => carried) as never;
+      start(own);
+      tap("a");
+      // Its room is made below the screen, where nobody sees it.
+      expect(kb()).toBe("304px");
+      const go = vi.fn();
+      withKeyboard(true, go);
+      expect(go).not.toHaveBeenCalled();
+      ownShow(330);
+      expect(kb()).toBe("330px");
+      expect(go).toHaveBeenCalledWith(true);
+      expect(sheet.animate).toHaveBeenCalledTimes(1);
+
+      sheet.dataset.stage = "leaving";
+      const wait = { cancel: vi.fn(), onfinish: null as null | (() => void) };
+      sheet.animate = vi.fn(() => wait) as never;
+      withKeyboard(false, go);
+      expect(go).toHaveBeenCalledTimes(1);
+      ownShow(0);
+      expect(go).toHaveBeenCalledTimes(2);
+      // Laid out again only once it's gone.
+      expect(kb()).toBe("330px");
+      wait.onfinish!();
+      expect(kb()).toBe("0px");
+      // No keyboard to wait for.
+      withKeyboard(false, go);
+      expect(go).toHaveBeenLastCalledWith(false);
+      Reflect.deleteProperty(navigator, "userActivation");
     });
 
     it("rides the keyboard both ways, and lays the page out once it's there", () => {
