@@ -3,8 +3,7 @@ import { createPortal } from "react-dom";
 import "../css/Sidebar.css";
 import { UnsyncedChangesError, useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { Settings, CalendarPlus, LogOut, Timer, BellRing, LayoutGrid, MoreVertical, Pencil, Trash2, RefreshCw, Link2, Link2Off, ArrowUpRight, Check, WifiOff } from "lucide-react";
-import { useUpdate } from "../context/UpdateContext";
+import { Settings, CalendarPlus, LogOut, Timer, BellRing, LayoutGrid, MoreVertical, Pencil, Trash2, Link2, Link2Off, ArrowUpRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { SPRING_SNAPPY } from "../utility/motion";
 
@@ -14,6 +13,7 @@ import { SPRING_SNAPPY } from "../utility/motion";
 const FOCUS_TAB_ENABLED = false;
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
 import InstallHelpModal from "./InstallHelpModal";
+import UpdateRow from "./UpdateRow";
 import SettingsModal, { type SettingsSection } from "./SettingsModal";
 import DeleteAccountModal from "./DeleteAccountModal";
 import { hasPendingDeletion, takePendingPasskey } from "../services/account";
@@ -88,37 +88,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   pomodoroActive,
   onOpenPomodoro,
 }) => {
-  const { user, logout } = useAuth();
+  const { user, name, logout } = useAuth();
   const toast = useToast();
-  const update = useUpdate();
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  // The outcome of the last check, reported by the row itself: its label
-  // turns into the answer for a few seconds, then back. A toast meant
-  // closing the menu to see it (and phones don't show transient toasts);
-  // a line under the row pushed the rest of the menu down.
-  const [updateNote, setUpdateNote] = useState<{ tone: "ok" | "err"; text: string; detail: string } | null>(null);
-  useEffect(() => {
-    if (!updateNote) return;
-    const t = window.setTimeout(() => setUpdateNote(null), 3500);
-    return () => window.clearTimeout(t);
-  }, [updateNote]);
-  // Checks now instead of waiting for the hourly or on-focus check. A newer
-  // build leaves the row reading "Update to <version>", which applies it.
-  const onCheckForUpdates = async () => {
-    if (update.needRefresh) {
-      update.applyUpdate();
-      return;
-    }
-    setUpdateNote(null);
-    setCheckingUpdate(true);
-    const result = await update.checkForUpdates();
-    setCheckingUpdate(false);
-    if (result === "current")
-      setUpdateNote({ tone: "ok", text: "Up to date", detail: `v${update.version} is the latest version.` });
-    else if (result === "offline")
-      setUpdateNote({ tone: "err", text: "Couldn't check", detail: "Check your connection and try again." });
-    // "available" needs no line: the row itself now offers the update.
-  };
   const { canInstall, installed, promptInstall } = useInstallPrompt();
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -133,10 +104,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     return () => mq.removeEventListener("change", handle);
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // A closed menu forgets the last check, so reopening it starts clean.
-  useEffect(() => {
-    if (!settingsOpen) setUpdateNote(null);
-  }, [settingsOpen]);
   // The settings window; the menu above it holds only quick actions.
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsSection, setPrefsSection] = useState<SettingsSection | null>(null);
@@ -519,7 +486,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           />
         </button>
         <div className="footer-info">
-          <div className="footer-name">{user?.displayName || "User"}</div>
+          <div className="footer-name">{name || "User"}</div>
           {user?.email && <div className="footer-email">{user.email}</div>}
         </div>
         <button
@@ -567,48 +534,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               <Settings size={15} />
               <span>Settings</span>
             </button>
-            <button
-              onClick={() => void onCheckForUpdates()}
-              disabled={checkingUpdate}
-              className={`settings-update ${updateNote ? `is-${updateNote.tone}` : ""}`}
-              title={updateNote?.detail}
-            >
-              {/* Icon and label swap together in place; the row never
-                  changes size, so nothing else in the menu moves. */}
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.span
-                  key={updateNote ? updateNote.tone : checkingUpdate ? "checking" : "idle"}
-                  className="settings-update-state"
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, filter: "blur(2px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, filter: "blur(2px)" }}
-                  transition={SPRING_SNAPPY}
-                >
-                  {updateNote?.tone === "ok" ? (
-                    <Check size={15} strokeWidth={2.6} />
-                  ) : updateNote?.tone === "err" ? (
-                    <WifiOff size={15} />
-                  ) : (
-                    <RefreshCw size={15} className={checkingUpdate ? "settings-spin" : undefined} />
-                  )}
-                  <span>
-                    {updateNote
-                      ? updateNote.text
-                      : checkingUpdate
-                        ? "Checking…"
-                        : update.needRefresh
-                          ? update.nextVersion
-                            ? `Update to ${update.nextVersion}`
-                            : "Update now"
-                          : "Check for updates"}
-                  </span>
-                </motion.span>
-              </AnimatePresence>
-              <span className="settings-version">v{update.version}</span>
-              <span className="sr-only" role="status">
-                {updateNote ? `${updateNote.text}. ${updateNote.detail}` : ""}
-              </span>
-            </button>
+            <UpdateRow />
             <button
               onClick={() => {
                 setSettingsOpen(false);
@@ -813,7 +739,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       <SettingsModal
         isOpen={prefsOpen}
         onClose={() => setPrefsOpen(false)}
-        name={user?.displayName || "User"}
+        name={name || "User"}
         email={user?.email ?? null}
         photo={user?.photoURL}
         openOn={prefsSection}

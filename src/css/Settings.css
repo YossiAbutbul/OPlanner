@@ -108,7 +108,9 @@
 }
 
 .stg-tile.is-general { background: #7a7d85; }
+.stg-tile.is-account { background: #7b5bd6; }
 .stg-tile.is-reminders { background: #e2553d; }
+.stg-tile.is-apps { background: #3b7ddd; }
 .stg-tile.is-security { background: #17994a; }
 
 .stg-avatar {
@@ -118,6 +120,15 @@
   border-radius: 50%;
   object-fit: cover;
   background: var(--fill-2);
+}
+
+.stg-me {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.55rem 0;
+  font-size: 0.875rem;
+  line-height: 1.3;
 }
 
 .stg-me-text {
@@ -148,16 +159,17 @@
   color: var(--label-4);
 }
 
-.stg:not(.is-narrow) .stg-me {
-  padding-block: 0.5rem;
-}
-
 /* Phone: the same list as grouped rows. */
 .is-narrow .stg-nav {
   gap: 1.25rem;
 }
 
-.is-narrow .stg-me,
+.is-narrow .stg-me {
+  gap: 0.8rem;
+  padding: 0 0.9rem;
+  font-size: 1rem;
+}
+
 .is-narrow .stg-nav-list {
   border-radius: var(--radius-lg);
   background: var(--fill);
@@ -266,7 +278,8 @@
   cursor: pointer;
 }
 
-.stg-card > * + .stg-row::before {
+.stg-card > * + .stg-row::before,
+.stg-card > * + .modal-reveal > .stg-row::before {
   content: "";
   position: absolute;
   top: 0;
@@ -307,11 +320,6 @@
   color: var(--label-2);
 }
 
-.stg-value {
-  font-size: 0.9375rem;
-  color: var(--label-3);
-}
-
 .stg-select {
   flex-shrink: 0;
   width: 144px;
@@ -329,6 +337,10 @@
   color: var(--danger-text);
 }
 
+a.stg-row-btn {
+  text-decoration: none;
+}
+
 .stg-row-btn:hover:not(:disabled) {
   background: var(--fill);
 }
@@ -342,8 +354,32 @@
   cursor: default;
 }
 
-.stg-password {
+/* Fields inside a group: a password to confirm, a name to change. */
+.stg-field {
+  display: flex;
+  flex-direction: column;
   padding: 0.75rem 0.9rem 0.9rem;
+}
+
+.stg-field > .stg-btn {
+  align-self: flex-end;
+  margin-top: 0.75rem;
+}
+
+.stg-field-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.app-modal-body .stg-field-row > input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.stg-row-error {
+  color: var(--danger-text);
 }
 
 /* Where reminders stand: a colored dot, then the words. */
@@ -361,39 +397,10 @@
 .stg-status.is-ok::before { background: var(--color-accent); }
 .stg-status.is-warn::before { background: var(--warning); }
 
-/* ===== Account ===== */
-.stg-profile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1rem;
-  padding: 0.25rem 0;
-  text-align: center;
-}
-
-.stg-profile .stg-avatar {
-  width: 72px;
-  height: 72px;
-  margin-bottom: 0.6rem;
-}
-
-.stg-profile strong {
-  font-size: 1.125rem;
-  font-weight: 650;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-}
-
-.stg-profile span {
-  font-size: 0.875rem;
-  color: var(--label-3);
-  overflow-wrap: anywhere;
-}
-
 /* ===== Appearance: pick it by looking at it ===== */
 .stg-themes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.9rem;
 }
 
@@ -411,25 +418,36 @@
   color: var(--label);
 }
 
-.stg-mini {
-  display: flex;
-  height: 104px;
+/* One look, or two halves for the system's. */
+.stg-minis {
+  display: grid;
+  height: 96px;
   border-radius: var(--radius-lg);
   box-shadow: 0 0 0 1px var(--border);
   overflow: hidden;
   transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-press) var(--ease-out);
 }
 
-.stg-theme:hover .stg-mini {
+.stg-theme:hover .stg-minis {
   box-shadow: 0 0 0 1px var(--border-strong);
 }
 
-.stg-theme:active .stg-mini {
+.stg-theme:active .stg-minis {
   transform: scale(0.985);
 }
 
-.stg-theme[aria-checked="true"] .stg-mini {
+.stg-theme[aria-checked="true"] .stg-minis {
   box-shadow: 0 0 0 2px var(--elevated), 0 0 0 4px var(--color-accent);
+}
+
+.stg-mini {
+  display: flex;
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.stg-mini + .stg-mini {
+  clip-path: inset(0 0 0 50%);
 }
 
 .stg-mini.is-light { --page: #f7f7f5; --ink: #1a1a1c; --box: #fff; --line: #e4e4e4; }
@@ -574,7 +592,13 @@
 }
 
 .stg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
   flex-shrink: 0;
+  box-sizing: border-box;
+  text-decoration: none;
   min-height: 32px;
   padding: 0.3rem 0.8rem;
   border: none;
@@ -615,23 +639,94 @@
   color: var(--danger-text);
 }
 
-.stg-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--label-3);
-  cursor: pointer;
+.stg-code {
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
 
-.stg-icon-btn:hover {
-  background: var(--fill-2);
-  color: var(--danger-text);
+/* Apps that can read the planner: one row each, with its logo. */
+.stg-app {
+  position: relative;
+}
+
+.stg-app .stg-row {
+  min-height: 68px;
+}
+
+.stg-app + .stg-app::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 4.2rem;
+  height: 1px;
+  background: var(--separator);
+}
+
+.stg-logo {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: #fff;
+}
+
+.stg-logo.is-claude {
+  background: #d97757;
+}
+
+/* The ring keeps the black tile visible on a dark card. */
+.stg-logo.is-chatgpt {
+  background: #000;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+
+.stg-connected {
+  color: var(--accent-text);
+}
+
+.stg-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0.25rem 0.9rem 1rem;
+  list-style: none;
+  counter-reset: step;
+}
+
+.stg-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--label);
+  counter-increment: step;
+}
+
+/* As wide as the logo above, so the text lines up. */
+.stg-steps li::before {
+  content: counter(step);
+  flex-shrink: 0;
+  width: 40px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--label-3);
+}
+
+.stg-steps li > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.stg-steps .stg-code {
+  display: block;
+  margin-top: 2px;
+  color: var(--label-3);
 }
 
 @media (pointer: coarse) {
@@ -639,16 +734,10 @@
     min-height: 44px;
     padding-inline: 1rem;
   }
-
-  .stg-icon-btn {
-    width: 44px;
-    height: 44px;
-  }
 }
 
 @media (prefers-contrast: more) {
   .stg-card,
-  .is-narrow .stg-me,
   .is-narrow .stg-nav-list {
     box-shadow: inset 0 0 0 1px var(--border-strong);
   }

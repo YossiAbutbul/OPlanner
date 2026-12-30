@@ -7,7 +7,8 @@
 //   - Everything runs on the device's wall clock (its IANA time zone), held
 //     in a Date whose UTC fields are the local time. Only UTC getters are used.
 //   - "Dated" reminders (due tomorrow / exam tomorrow) wait until DATED_HOUR
-//     local the evening before, instead of firing the moment the app opens.
+//     local (or the hour the device chose) the day before, instead of firing
+//     the moment the app opens.
 //     Keys embed the date so a rescheduled task reminds again.
 
 export interface TaskInput {
@@ -36,6 +37,24 @@ export interface PushMessage {
 }
 
 export const DATED_HOUR = 18;
+
+// What a device can turn off: exams tomorrow, tasks due tomorrow, tasks
+// about to start.
+const TOPICS = ["exams", "due", "start"] as const;
+export type Topic = (typeof TOPICS)[number];
+
+// A device's choices, from the doc its client wrote. Missing or odd values
+// mean the default.
+export const readChoices = (data: Record<string, unknown>) => {
+  const whole = (v: unknown, max: number, otherwise: number) =>
+    typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max ? v : otherwise;
+  const muted = Array.isArray(data.muted) ? data.muted : [];
+  return {
+    leadMinutes: whole(data.leadMinutes, 1440, 15),
+    datedHour: whole(data.datedHour, 23, DATED_HOUR),
+    muted: TOPICS.filter((t) => muted.includes(t)),
+  };
+};
 
 const DAY_MS = 86400000;
 
@@ -76,14 +95,17 @@ export const buildReminders = (input: {
   tasks: TaskInput[];
   finals: FinalInput[];
   leadMinutes: number;
+  datedHour?: number;
+  muted?: Topic[];
 }): Reminder[] => {
-  const { wall, tasks, finals, leadMinutes } = input;
+  const { wall, tasks, finals, leadMinutes, datedHour = DATED_HOUR, muted = [] } = input;
+  const wants = (topic: Topic) => !muted.includes(topic);
   const todayMs = isoToUtcMs(isoOf(wall));
   const dayDiff = (iso: string) => Math.round((isoToUtcMs(iso) - todayMs) / DAY_MS);
-  const datedOpen = wall.getUTCHours() >= DATED_HOUR;
+  const datedOpen = wall.getUTCHours() >= datedHour;
   const out: Reminder[] = [];
 
-  if (datedOpen) {
+  if (datedOpen && wants("exams")) {
     for (const f of finals) {
       if (dayDiff(f.finalDate) !== 1) continue;
       out.push({
@@ -99,7 +121,7 @@ export const buildReminders = (input: {
     if (t.id === "final-exam") continue; // exams come from `finals`
     const days = dayDiff(t.dueDate);
 
-    if (datedOpen && days === 1) {
+    if (datedOpen && days === 1 && wants("due")) {
       out.push({
         key: `due1|${t.id}|${t.dueDate}`,
         kind: "dated",
@@ -108,7 +130,7 @@ export const buildReminders = (input: {
       });
     }
 
-    if (t.startTime && days === 0) {
+    if (t.startTime && days === 0 && wants("start")) {
       const start = isoToUtcMs(t.dueDate, t.startTime);
       const fireAt = start - leadMinutes * 60000;
       const nowMs = wall.getTime();

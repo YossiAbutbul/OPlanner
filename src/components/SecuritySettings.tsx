@@ -1,15 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Fingerprint, Plus, Trash2 } from "lucide-react";
+import { Fingerprint, Plus } from "lucide-react";
 import FieldLabel, { fieldProps, NoteOrError } from "./FieldLabel";
+import PasswordSettings from "./PasswordSettings";
 import Reveal from "./Reveal";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
 import { confirmForPasskey, signedInRecently, signOutEverywhere, usesPassword } from "../services/account";
 import { addPasskey, listPasskeys, passkeysSupported, removePasskey, type Passkey } from "../services/passkeys";
-
-const day = (ms: number) =>
-  new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
+import { messageOf, shortDay } from "../utility/settingsText";
 
 interface Props {
   // Back from the Google sign-in that adding a passkey asked for.
@@ -86,6 +83,7 @@ const SecuritySettings: React.FC<Props> = ({ confirmed = false }) => {
 
   return (
     <>
+      {usesPassword() && <PasswordSettings />}
       <SettingsGroup
         title="Passkeys"
         note={
@@ -96,7 +94,7 @@ const SecuritySettings: React.FC<Props> = ({ confirmed = false }) => {
               "Thanks, that's confirmed. You can add the passkey now."
             ) : (
               <>
-                Sign in with your fingerprint, face or device PIN. It stays on your device; OPlanner never receives it.
+                Sign in with your fingerprint, face or device PIN.
                 {!usesPassword() && " Google may ask you to sign in again first."}
               </>
             )}
@@ -108,7 +106,7 @@ const SecuritySettings: React.FC<Props> = ({ confirmed = false }) => {
             key={p.id}
             icon={<Fingerprint size={20} className="stg-row-icon" aria-hidden />}
             title={p.name}
-            sub={p.lastUsedAt ? `Last used ${day(p.lastUsedAt)}` : `Added ${day(p.createdAt)}`}
+            sub={p.lastUsedAt ? `Last used ${shortDay(p.lastUsedAt)}` : `Added ${shortDay(p.createdAt)}`}
           >
             {removing === p.id ? (
               <span className="stg-actions">
@@ -122,18 +120,17 @@ const SecuritySettings: React.FC<Props> = ({ confirmed = false }) => {
             ) : (
               <button
                 type="button"
-                className="stg-icon-btn"
+                className="stg-btn"
                 onClick={() => setRemoving(p.id)}
-                aria-label={`Remove the ${p.name} passkey added ${day(p.createdAt)}`}
-                title="Remove"
+                aria-label={`Remove the ${p.name} passkey added ${shortDay(p.createdAt)}`}
               >
-                <Trash2 size={15} />
+                Remove
               </button>
             )}
           </SettingsRow>
         ))}
         <Reveal show={askPassword}>
-          <div className="stg-password">
+          <div className="stg-field">
             <FieldLabel htmlFor="passkey-password" error={passwordError}>Password</FieldLabel>
             <input
               {...fieldProps("passkey-password", passwordError)}
@@ -166,12 +163,11 @@ const SecuritySettings: React.FC<Props> = ({ confirmed = false }) => {
         title="Signed-in devices"
         note={
           <NoteOrError error={errorIn("devices")}>
-            Other devices can take up to an hour. If you lost one, remove its passkey too. A device that hasn't opened
-            OPlanner for 90 days signs out by itself.
+            Lost a device? Remove its passkey too.
           </NoteOrError>
         }
       >
-        <SettingsRow title="Sign out everywhere" sub={askSignOut ? "You'll need to sign in again here" : "Every device, including this one"}>
+        <SettingsRow title="Sign out everywhere" sub={askSignOut ? "You'll need to sign in again here" : "All devices and connected apps, within the hour"}>
           {askSignOut ? (
             <span className="stg-actions">
               <button type="button" className="stg-btn" onClick={() => setAskSignOut(false)} disabled={!!busy}>

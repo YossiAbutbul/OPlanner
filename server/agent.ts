@@ -659,7 +659,7 @@ export interface TimeBlockView {
 // The app's all-day convention (see isAllDay in utility/dayCalendar):
 // 07:00-23:00, or the legacy 00:00-23:59. The calendar import stores
 // academic dates (semester start, registration) that way.
-const isAllDaySpan = (start: string, end: string) =>
+export const isAllDaySpan = (start: string, end: string) =>
   (start === "07:00" && end === "23:00") || (start === "00:00" && end === "23:59");
 
 // What the model gets: an all-day block loses its hours and says so, so

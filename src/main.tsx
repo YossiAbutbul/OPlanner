@@ -10,6 +10,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { watchKeyboard } from "./utility/keyboard";
 import App from "./App";
+import ConnectPage from "./components/ConnectPage";
 import NotFound from "./components/NotFound";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ToastList from "./components/ToastList";
@@ -33,6 +34,9 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).get("debug") ===
 // for every path, so an unknown URL like /1 would otherwise silently render
 // the full app. Compare against the base and show a 404 instead.
 const normalizePath = (p: string) => p.replace(/\/+$/, "") || "/";
+// The one other page: where an app asks to read the planner.
+const isConnectPage =
+  normalizePath(window.location.pathname) === normalizePath(`${import.meta.env.BASE_URL}connect`);
 const isKnownRoute =
   normalizePath(window.location.pathname) === normalizePath(import.meta.env.BASE_URL);
 
@@ -60,7 +64,11 @@ watchKeyboard();
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>
-      {isKnownRoute ? (
+      {isConnectPage ? (
+        <AuthProvider>
+          <ConnectPage />
+        </AuthProvider>
+      ) : isKnownRoute ? (
         <ToastProvider>
           <UpdateProvider>
           <AuthProvider>

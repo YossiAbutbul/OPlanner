@@ -6,7 +6,8 @@
 // Installed-PWA only: in a regular browser tab the in-app reminder scan in
 // useReminders covers desktop while the tab is open.
 import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import { auth, db } from "../firebase";
+import { DEFAULT_NOTIF_SETTINGS, type NotifSettings } from "./notifSettings";
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
 
@@ -62,7 +63,7 @@ export const getPushSubscription = async (): Promise<PushSubscription | null> =>
 
 // Subscribe this device (or reuse its subscription) and upsert its doc.
 // Requires notification permission already granted.
-export const enablePush = async (uid: string, leadMinutes: number): Promise<void> => {
+export const enablePush = async (uid: string, settings: NotifSettings): Promise<void> => {
   if (!pushSupported() || !VAPID_PUBLIC_KEY) throw new Error("Push not supported");
   const reg = await navigator.serviceWorker.ready;
   const sub =
@@ -79,7 +80,10 @@ export const enablePush = async (uid: string, leadMinutes: number): Promise<void
     endpoint: json.endpoint,
     keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
     tz: deviceTimeZone(),
-    leadMinutes,
+    leadMinutes: settings.leadMinutes,
+    // Only what differs from the server's own default.
+    ...(settings.datedHour !== DEFAULT_NOTIF_SETTINGS.datedHour ? { datedHour: settings.datedHour } : {}),
+    ...(settings.muted.length ? { muted: settings.muted } : {}),
     updatedAt: serverTimestamp(),
   });
 };
@@ -90,4 +94,24 @@ export const disablePush = async (uid: string): Promise<void> => {
   if (!sub) return;
   await deleteDoc(subDoc(uid, await subId(sub.endpoint))).catch(() => {});
   await sub.unsubscribe().catch(() => false);
+};
+
+// Asks the server to push one to this device, the way reminders arrive.
+export const sendTestPush = async (): Promise<void> => {
+  const sub = await getPushSubscription();
+  if (!sub) throw new Error("This device isn't registered. Turn reminders off and on.");
+  const token = await auth.currentUser?.getIdToken();
+  let res: Response;
+  try {
+    res = await fetch("/api/test-reminder", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: await subId(sub.endpoint) }),
+    });
+  } catch {
+    throw new Error("You're offline. Check your connection and try again.");
+  }
+  if (res.ok) return;
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  throw new Error(typeof body?.error === "string" ? body.error : "Couldn't send it. Try again.");
 };

@@ -38,12 +38,19 @@ export const SettingsRow: React.FC<RowProps> = ({ title, sub, icon, asLabel, dis
   );
 };
 
-export const SettingsSwitch: React.FC<{ checked: boolean; onChange: (on: boolean) => void }> = ({
-  checked,
-  onChange,
-}) => (
+export const SettingsSwitch: React.FC<{
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}> = ({ checked, disabled, onChange }) => (
   <span className="stg-switch">
-    <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <input
+      type="checkbox"
+      role="switch"
+      checked={checked}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.checked)}
+    />
     <span className="stg-switch-track" aria-hidden="true">
       <span className="stg-switch-thumb" />
     </span>

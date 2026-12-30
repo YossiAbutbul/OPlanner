@@ -22,10 +22,12 @@
 
   /* ===== Design tokens ===== */
 
-  /* Layout widths: fluid by default, clamp to readable extremes. */
-  --sidebar-w: clamp(220px, 17vw, 260px);
+  /* Layout widths: fluid by default, clamp to readable extremes. The -set
+     ones are what the user dragged them to (utility/sidebarWidth.ts), capped
+     so the page keeps its room in a small window. */
+  --sidebar-w: min(var(--sidebar-left-set, clamp(220px, 17vw, 260px)), 24vw);
   --sidebar-w-collapsed: 76px;
-  --rsidebar-w: clamp(260px, 22vw, 340px);
+  --rsidebar-w: min(var(--sidebar-right-set, clamp(260px, 22vw, 340px)), 28vw);
   --topbar-h: 56px;
 
   /* Spacing scale (4px base). Use these instead of literal rem/px. */

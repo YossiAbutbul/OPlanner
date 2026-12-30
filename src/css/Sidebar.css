@@ -702,37 +702,72 @@ button:focus:not(:focus-visible) { outline: none; }
   font-variant-numeric: tabular-nums;
 }
 
-/* Check for updates: the row reports its own outcome. Icon + label swap
-   as one piece; the version stays put on the right. */
-.settings-menu button.settings-update {
-  overflow: hidden;
-}
-
-.settings-update-state {
-  display: inline-flex;
+/* Check for updates: the row gives its own answer. The arrows stay put and
+   turn; the mark takes their place, and only the words cross-fade. */
+.settings-update-icon,
+.settings-update-label {
+  display: grid;
   align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-  white-space: nowrap;
 }
 
-.settings-update-state svg {
+.settings-update-icon > *,
+.settings-update-label > * {
+  grid-area: 1 / 1;
+}
+
+.settings-update-icon {
   flex-shrink: 0;
   color: var(--text-muted);
 }
 
-/* The answer tints the whole label, icon included. */
-.settings-update.is-ok .settings-update-state svg,
-.settings-update.is-err .settings-update-state svg {
-  color: inherit;
+.settings-update-label {
+  white-space: nowrap;
+  transition: color var(--dur-2) var(--ease-out);
 }
 
-.settings-update.is-ok .settings-update-state {
+.settings-update-icon > svg {
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out), scale var(--dur-2) var(--ease-out);
+}
+
+.settings-update-icon > svg:first-child {
+  opacity: 1;
+}
+
+[data-phase="checking"] > .settings-update-icon > svg:first-child {
+  animation: settings-spin 700ms linear infinite;
+}
+
+[data-phase="ok"] > .settings-update-icon > svg:first-child,
+[data-phase="err"] > .settings-update-icon > svg:first-child {
+  opacity: 0;
+  scale: 0.8;
+}
+
+[data-phase="ok"] > .settings-update-icon,
+[data-phase="ok"] > .settings-update-label {
   color: var(--accent);
 }
 
-.settings-update.is-err .settings-update-state {
+[data-phase="err"] > .settings-update-icon,
+[data-phase="err"] > .settings-update-label {
   color: #ff6b6b;
+}
+
+[data-phase="ok"] > .settings-update-icon > svg:nth-child(2),
+[data-phase="err"] > .settings-update-icon > svg:nth-child(3) {
+  opacity: 1;
+}
+
+/* The check mark is drawn, not swapped in. */
+.settings-update-icon path[pathLength] {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+[data-phase="ok"] > .settings-update-icon path[pathLength] {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--dur-3) var(--ease-out);
 }
 
 .sr-only {
@@ -747,10 +782,6 @@ button:focus:not(:focus-visible) { outline: none; }
   border: 0;
 }
 
-.settings-spin {
-  animation: settings-spin 0.9s linear infinite;
-}
-
 @keyframes settings-spin {
   to {
     transform: rotate(360deg);
@@ -758,8 +789,14 @@ button:focus:not(:focus-visible) { outline: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-spin {
+  .settings-menu .settings-update-icon > svg {
     animation: none;
+    scale: 1;
+  }
+
+  .settings-menu .settings-update-icon path[pathLength] {
+    stroke-dashoffset: 0;
+    transition: none;
   }
 }
 

@@ -4,7 +4,7 @@ rules_version = '2';
 // can read or write any document in their own subtree. Nothing else is
 // readable; no public surfaces. Server-only collections (pushSent/,
 // agentUsage/ and agentUsageMeta/ rate limits and AI spend, agentReplyCache/
-// saved Assistant replies) have no match,
+// saved Assistant replies, passkeys/, appGrants/ connected apps) have no match,
 // so clients can't read or reset them.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -43,7 +43,7 @@ service cloud.firestore {
     match /users/{uid}/pushSubs/{subId} {
       allow create, update: if isOwner(uid)
         && subId.matches("^[0-9a-f]{64}$")
-        && request.resource.data.keys().hasOnly(["endpoint", "keys", "tz", "leadMinutes", "updatedAt"])
+        && request.resource.data.keys().hasOnly(["endpoint", "keys", "tz", "leadMinutes", "datedHour", "muted", "updatedAt"])
         && request.resource.data.endpoint is string
         && request.resource.data.endpoint.size() <= 1000
         && request.resource.data.endpoint.matches(
@@ -59,6 +59,12 @@ service cloud.firestore {
         && request.resource.data.leadMinutes is number
         && request.resource.data.leadMinutes >= 0
         && request.resource.data.leadMinutes <= 1440
+        && request.resource.data.get("datedHour", 18) is int
+        && request.resource.data.get("datedHour", 18) >= 0
+        && request.resource.data.get("datedHour", 18) <= 23
+        && request.resource.data.get("muted", []) is list
+        && ["exams", "due", "start"].hasAll(request.resource.data.get("muted", []))
+        && request.resource.data.get("muted", []).size() <= 3
         && request.resource.data.updatedAt == request.time;
     }
 

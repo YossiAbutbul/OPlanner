@@ -21,6 +21,9 @@ import { signInWithPasskey } from "../services/passkeys";
 
 interface AuthContextValue {
   user: User | null;
+  // Kept beside the user, which stays the same object when it's renamed.
+  name: string | null;
+  rename: (name: string) => Promise<void>;
   loading: boolean;
   signIn: () => Promise<void>;
   signInEmail: (email: string, password: string) => Promise<void>;
@@ -74,6 +77,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [loading, setLoading] = useState(auth.currentUser === null);
 
+  const [name, setName] = useState<string | null>(auth.currentUser?.displayName ?? null);
+
   const hadUser = useRef(false);
 
   // Offline with unsaved changes, stay signed in rather than lose them; the
@@ -102,6 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return;
         }
         setUser(u);
+        setName(u.displayName);
         setLoading(false);
         return;
       }
@@ -172,11 +178,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       if (displayName && displayName.trim()) {
         await updateProfile(cred.user, { displayName: displayName.trim() });
-        setUser({ ...cred.user });
+        setName(displayName.trim());
       }
     } catch (e) {
       throw new Error(mapAuthError(e), { cause: e });
     }
+  }, []);
+
+  const rename = useCallback(async (next: string) => {
+    if (!auth.currentUser) return;
+    try {
+      await updateProfile(auth.currentUser, { displayName: next });
+    } catch (e) {
+      throw new Error(mapAuthError(e), { cause: e });
+    }
+    setName(next);
   }, []);
 
   const signInPasskey = useCallback(async () => {
@@ -203,8 +219,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, signIn, signInEmail, signUpEmail, resetPassword, signInPasskey, logout }),
-    [user, loading, signIn, signInEmail, signUpEmail, resetPassword, signInPasskey, logout]
+    () => ({ user, name, rename, loading, signIn, signInEmail, signUpEmail, resetPassword, signInPasskey, logout }),
+    [user, name, rename, loading, signIn, signInEmail, signUpEmail, resetPassword, signInPasskey, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
