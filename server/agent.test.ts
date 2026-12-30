@@ -437,9 +437,14 @@ describe("gradeSheetView", () => {
     expect(view.rows.map((r) => r.label)).toEqual(['מטלה 01 (ממ"ן)', 'מטלה 02 (ממ"ן)', "Final Exam"]);
   });
 
+  it("reads an exam saved under its old name by the new one", () => {
+    const rows = gradeSheetView([{ label: "Final Exam – Java", weight: 70 }, { label: "Final project", weight: 30 }], []).rows;
+    expect(rows.map((r) => r.label).sort()).toEqual(["Exam – Java", "Final project"]);
+  });
+
   it("gives every unsaved sheet an exam row unless it was removed", () => {
     const tasks = [{ id: "imp_2026-11-01_a", name: 'מטלה 01 (ממ"ן)', dueDate: "2026-11-01" }];
-    expect(gradeSheetView(undefined, tasks).rows.map((r) => r.label)).toEqual(['מטלה 01 (ממ"ן)', "Final exam"]);
+    expect(gradeSheetView(undefined, tasks).rows.map((r) => r.label)).toEqual(['מטלה 01 (ממ"ן)', "Exam"]);
     expect(gradeSheetView(undefined, tasks, ["#final"]).rows.map((r) => r.label)).toEqual(['מטלה 01 (ממ"ן)']);
   });
 });

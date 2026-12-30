@@ -24,7 +24,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"],
+  "include": ["src", "src/data/*.json"],
   // Worker scope, typed by tsconfig.sw.json.
   "exclude": ["src/sw.ts"]
 }

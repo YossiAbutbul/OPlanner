@@ -67,7 +67,7 @@ describe("isAssignmentName", () => {
 describe("sheetFromTasks", () => {
   it("starts every course with an exam row, even before a final date", () => {
     expect(sheetFromTasks([task("מפגש", "2026-10-01"), task("Lecture", "2026-10-08")])).toEqual([
-      { label: "Final exam", weight: 0 },
+      { label: "Exam", weight: 0 },
     ]);
   });
 
@@ -92,7 +92,7 @@ describe("sheetFromTasks", () => {
         task("לסיים ממן 11", "2026-11-01", { isImported: false }),
         task("ממן 11", "2026-11-01", { isImported: false }),
       ])
-    ).toEqual([{ label: "Final exam", weight: 0 }]);
+    ).toEqual([{ label: "Exam", weight: 0 }]);
   });
 
   it("orders assignments by due date, final last, all unweighted", () => {
@@ -224,7 +224,7 @@ describe("reconcileWithImport", () => {
     const mine: GradeItem[] = [{ id: "1", label: "Lab work", weight: 100 }];
     const out = reconcileWithImport(mine, [task("מפגש", "2026-10-01")], ids())!;
     expect(out[0]).toEqual(mine[0]);
-    expect(out[1]).toMatchObject({ label: "Final exam", weight: 0 });
+    expect(out[1]).toMatchObject({ label: "Exam", weight: 0 });
     // Without the exam either, there's nothing to line up.
     expect(reconcileWithImport(mine, [], ids(), new Set([FINAL_SKIP]))).toBeNull();
   });
@@ -259,7 +259,7 @@ describe("mergeMissingFinal", () => {
   it("adds an exam row even before a final date is set", () => {
     const sheet: GradeItem[] = [{ id: "1", label: "Project", weight: 50 }];
     const out = mergeMissingFinal(sheet, [task('מטלה 01 (ממ"ן)', "2026-11-13")], ids());
-    expect(out[1]).toMatchObject({ label: "Final exam", weight: 0 });
+    expect(out[1]).toMatchObject({ label: "Exam", weight: 0 });
   });
 
   it("doesn't put back an exam row the student removed", () => {

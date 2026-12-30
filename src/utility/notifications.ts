@@ -127,7 +127,7 @@ export const buildReminders = (input: {
       key: `exam|${f.course}`,
       kind: "dated",
       title: "Exam tomorrow",
-      body: `${f.course} final exam`,
+      body: `${f.course} exam`,
     });
   }
 

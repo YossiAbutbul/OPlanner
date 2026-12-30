@@ -1,7 +1,7 @@
 // Reads a student's planner from Firestore for the MCP server (api/mcp.ts).
 // Every path starts at the uid the caller verified.
 import type { Firestore, QueryDocumentSnapshot, QuerySnapshot } from "firebase-admin/firestore";
-import { gradeSheetView } from "./agent.js";
+import { FINAL_TASK_ID, examName, gradeSheetView } from "./agent.js";
 import { isLectureDoc } from "./lectures.js";
 import { addDays, numberLectures, type Block, type Course, type Task } from "./mcp.js";
 
@@ -21,7 +21,7 @@ const toTask = (d: QueryDocumentSnapshot, list: Course): Task => {
     year: list.year,
     semester: list.semester,
     semesterName: list.semesterName,
-    name: text(t.name, 200),
+    name: d.id === FINAL_TASK_ID ? examName(text(t.name, 200)) : text(t.name, 200),
     dueDate: text(t.dueDate, 10),
     ...(t.startTime ? { startTime: text(t.startTime, 5) } : {}),
     ...(t.endTime ? { endTime: text(t.endTime, 5) } : {}),

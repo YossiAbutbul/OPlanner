@@ -1,9 +1,11 @@
-import React, { useRef, useState } from "react";
+import React, { Suspense, lazy, useRef, useState } from "react";
 import { motion, useReducedMotion, useMotionValueEvent, useScroll, type Variants } from "framer-motion";
 import AuthPanel from "./AuthPanel";
 import AssistantDemo from "./AssistantDemo";
 import LandingSections from "./LandingSections";
 import "../css/Login.css";
+
+const PrivacyModal = lazy(() => import("./PrivacyInfo").then((m) => ({ default: m.PrivacyModal })));
 
 const rise: Variants = {
   hidden: { opacity: 0, y: 16 },
@@ -26,6 +28,7 @@ const Login: React.FC = () => {
   // passing under it; past the hero it offers a way back up to sign in.
   const [scrolled, setScrolled] = useState(false);
   const [pastHero, setPastHero] = useState(false);
+  const [privacy, setPrivacy] = useState<"unopened" | "open" | "closed">("unopened");
   useMotionValueEvent(scrollY, "change", (y) => {
     setScrolled(y > 12);
     setPastHero(y > (scroller.current?.clientHeight ?? 800) * 0.7);
@@ -98,7 +101,15 @@ const Login: React.FC = () => {
         <a href="https://github.com/YossiAbutbul/OPlanner" target="_blank" rel="noreferrer">
           GitHub
         </a>
+        <button type="button" onClick={() => setPrivacy("open")}>
+          Privacy
+        </button>
       </footer>
+      {privacy !== "unopened" && (
+        <Suspense>
+          <PrivacyModal isOpen={privacy === "open"} onClose={() => setPrivacy("closed")} />
+        </Suspense>
+      )}
     </div>
   );
 };

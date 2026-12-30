@@ -104,11 +104,10 @@
    Left: one status ring (completed / pending / overdue arcs) with the
    completion figure and the three counts beside it. Right: Up next, the
    nearest deadlines. Series colours are the same everywhere: green done,
-   blue open, red overdue. */
+   grey open, red overdue. */
 .overview-stats {
   --ovs-done: var(--color-accent);
   --ovs-done-text: var(--accent-text);
-  /* Still to do: amber, between done (green) and overdue (red). */
   --ovs-open: var(--pending);
   --ovs-open-text: var(--pending-text);
   --ovs-late: var(--danger);

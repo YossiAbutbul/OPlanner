@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bell, Check, ChevronRight, KeyRound, Plug, Settings2, UserRound } from "lucide-react";
+import { Bell, Check, ChevronRight, KeyRound, Plug, Settings2, ShieldCheck, UserRound } from "lucide-react";
 import AccountSettings from "./AccountSettings";
 import ConnectedApps from "./ConnectedApps";
 import Avatar from "./Avatar";
 import Modal from "./Modal";
+import PrivacyInfo from "./PrivacyInfo";
 import ReminderSettings from "./ReminderSettings";
 import SecuritySettings from "./SecuritySettings";
 import { SettingsGroup, SettingsRow, SettingsSwitch } from "./SettingsGroup";
@@ -14,7 +15,7 @@ import { SPRING_SNAPPY } from "../utility/motion";
 import type { ThemePref } from "../utility/theme";
 import "../css/Settings.css";
 
-export type SettingsSection = "general" | "reminders" | "apps" | "security" | "account";
+export type SettingsSection = "general" | "reminders" | "apps" | "security" | "account" | "privacy";
 
 const SECTIONS: { id: SettingsSection; label: string; Icon: typeof Bell }[] = [
   { id: "general", label: "General", Icon: Settings2 },
@@ -22,6 +23,7 @@ const SECTIONS: { id: SettingsSection; label: string; Icon: typeof Bell }[] = [
   { id: "reminders", label: "Reminders", Icon: Bell },
   { id: "apps", label: "Connected apps", Icon: Plug },
   { id: "security", label: "Security", Icon: KeyRound },
+  { id: "privacy", label: "Privacy", Icon: ShieldCheck },
 ];
 
 const THEMES: [ThemePref, string][] = [
@@ -197,6 +199,7 @@ const SettingsModal: React.FC<Props> = ({
             {section === "reminders" && <ReminderSettings />}
             {section === "apps" && <ConnectedApps />}
             {section === "security" && <SecuritySettings confirmed={openOn === "security"} />}
+            {section === "privacy" && <PrivacyInfo />}
           </motion.div>
         )}
       </div>

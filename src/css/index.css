@@ -113,9 +113,9 @@
   --warning: #c27c0e;
   --warning-text: #946100;
   --warning-tint: rgba(234, 160, 30, 0.14);
-  /* Pending ("still to do"): a light, soft amber. */
-  --pending: #f7c75a;
-  --pending-text: #e6ab2e;
+  /* Pending ("still to do"): neutral, so only what's late stands out. */
+  --pending: #c6c7cc;
+  --pending-text: var(--label-2);
   --success-text: #15803d;
   --success-tint: #dcfce7;
   --info: #2f6fde;
@@ -234,8 +234,8 @@
     --warning: #f0b23f;
     --warning-text: #f3c768;
     --warning-tint: rgba(243, 199, 104, 0.14);
-    --pending: #f5c869;
-    --pending-text: #f5c869;
+    --pending: #5d5f68;
+    --pending-text: var(--label-2);
     --success-text: #4cd980;
     --success-tint: rgba(76, 217, 128, 0.14);
     --info: #6ea0ff;
@@ -297,8 +297,8 @@
   --warning: #f0b23f;
   --warning-text: #f3c768;
   --warning-tint: rgba(243, 199, 104, 0.14);
-  --pending: #f5c869;
-  --pending-text: #f5c869;
+  --pending: #5d5f68;
+  --pending-text: var(--label-2);
   --success-text: #4cd980;
   --success-tint: rgba(76, 217, 128, 0.14);
   --info: #6ea0ff;
@@ -366,9 +366,8 @@
 
 /* iPhones zoom the whole page into any field with smaller text. */
 @media (max-width: 600px) {
-  /* Names in the grade table only while typing: they barely fit as it is.
-     So does the time in "Stopped at", to match its words. */
-  input:not([type="checkbox"]):not([type="radio"]):not(.gp-name:not(:focus)):not(.lec-stop input:not(:focus)),
+  /* The time in "Stopped at" only while typing, to match its words. */
+  input:not([type="checkbox"]):not([type="radio"]):not(.lec-stop input:not(:focus)),
   textarea,
   .ProseMirror { font-size: 16px !important; }
 }

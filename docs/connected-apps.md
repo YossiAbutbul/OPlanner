@@ -29,7 +29,7 @@ To disconnect, remove it in OPlanner. The access ends at once.
 | --- | --- |
 | `get_today` | today's tasks, overdue ones, schedule, lectures to watch, next 7 days, exams in the next 30 |
 | `list_tasks` | tasks by date, course or status |
-| `get_lectures` | how many were watched, which is next, and the pace to finish before the final |
+| `get_lectures` | how many were watched, which is next, and the pace to finish before the exam |
 | `find_free_time` | free windows around the schedule |
 | `get_course` | one course: exam, open tasks, grades, past exams, links, notes |
 

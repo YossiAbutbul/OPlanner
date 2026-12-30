@@ -198,7 +198,7 @@ const OverviewShot: React.FC<{ root: Root }> = ({ root }) => (
         ))}
       </div>
       <div className="lps-ov-finals">
-        <small>Finals countdown</small>
+        <small>Exam countdown</small>
         {[
           ["Algorithms", 42, COURSES[0].color],
           ["Physics", 57, COURSES[1].color],
@@ -494,7 +494,7 @@ const LandingSections: React.FC<{ root: Root; cta: React.ReactNode }> = ({ root,
             One page.
           </>
         }
-        text="Progress, what's pending and what's overdue, what's up next this week, the month on a calendar and the countdown to every final."
+        text="Progress, what's pending and what's overdue, what's up next this week, the month on a calendar and the countdown to every exam."
       >
         <OverviewShot root={root} />
       </Row>

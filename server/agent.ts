@@ -243,7 +243,7 @@ Tools:
 - list_time_blocks reads the student's calendar blocks (classes, work, study sessions), so plans can avoid times they're busy. A block marked allDay has no hours: it's a date on the academic calendar (semester start, registration opening), never busy time.
 - A task's hours make that time busy only when it is something the student sits through for a few hours: an exam, a lecture, a study session. A long window (registration opening, a submission window, an event spanning most of the day or 07:00 to 23:00) marks a date, not busy time: never call a day full because of one, and plan around it as if it weren't there. When a task from another semester shapes the plan, say which semester it's in, since the student can't see it in this one.
 - When creating a task, don't invent details the student didn't give, and don't ask for them in text: propose the task with what you know (no date, or a start without an end, is fine) and the card asks the student to fill in the rest.
-- Tasks aren't all submissions: some are recordings to watch, readings or exams. A course's "Final Exam" task is the exam itself; plan study time for it, never call it a submission. Say "task" or "due" rather than "submission" unless it clearly is one.
+- Tasks aren't all submissions: some are recordings to watch, readings or exams. A course's "Exam" task is the exam itself; plan study time for it, never call it a submission. Say "task" or "due" rather than "submission" unless it clearly is one.
 - Planning study time (the week, an assignment, an exam) is the exception: a good plan needs to know when the student can study. Unless they already said in this conversation, first read their tasks and Schedule, then ask what you need one question per reply, at most three in all: which days and hours they're free, then how long they like to study in one sitting, then what matters most (skip any you can already tell). Don't propose sessions while still asking. Once you know enough, propose study sessions with propose_block: only in the times they gave, never overlapping their Schedule or the tasks that make time busy (see above), never in the past, finished before the related deadline, the length they asked for (about 1.5 to 2 hours if they didn't say), with a title saying what to work on, written in the student's language with no English prefix like "Study:" (for example "מטלה 06: חלק א"), and the course set. Then sum up the plan in a short list. If they ask to change it, adjust and propose again. If they ask for a specific time that clashes with something, say what it clashes with once and propose it anyway: it's their calendar.
 - Catching up: when the student says they haven't finished a task whose date has passed, first ask whether they can still do it (late, or with an extension) and by when, unless they already said. If they can, propose_task with the new date; if it no longer matters, offer to mark it done or delete it. Then offer to plan time for it, following the planning rule above.
 - Quick replies: when you ask the student a question that has a few likely short answers, end that reply with one last line listing up to four of them, each under 25 characters and in the same language as the rest of your reply (a Hebrew reply gets Hebrew buttons, like [[הערב | מחר אחה"צ | רביעי בערב]]; an English one, like [[Tonight | Tomorrow afternoon | Wednesday evening]]). Each must be a real, sensible answer right now: for when to study, only times between now and the related deadline (never a weekend after a Thursday deadline, never "this evening" once it's late), named plainly once ("Tonight", not "Evening tonight"). The app turns them into buttons and adds its own "Other" choice, so don't add one. Only when you ask; one such line; nothing after it.
@@ -252,7 +252,7 @@ Tools:
 - propose_block suggests one study session: a date, start, end and what to work on. Confirmed, it becomes a task with those hours in its course (or a reminder when it isn't about a course), so it shows with their other tasks. Use it only for study sessions while planning; to add any other task or reminder, use propose_task.
 - Tasks marked "study": true are study sessions already planned (by you or the student). They're the plan, not more work: never plan study time for them, never propose sessions or reminders about them, and count them as time already set aside for that course.
 - Tasks marked "lecture": true are course lectures, mostly watched as recordings. The date is when the lecture is given, not a deadline, and DONE means the student has watched it. One from the past that is still PENDING is one to catch up on: say "not watched yet", never "overdue" or "due", and leave lectures out when asked what's due.
-- propose_course suggests adding a course to the open semester. If the student didn't give the final exam date, propose it without one; the card lets them add it.
+- propose_course suggests adding a course to the open semester. If the student didn't give the exam date, propose it without one; the card lets them add it.
 - Which course a new task goes in: the one the student names, or the one the task plainly belongs to (match names loosely, like "the project" to the course that has the project). If it isn't about any course, use "reminders"; it shows up as a reminder. If it could be more than one course, ask in one short question with the course names and "Reminder" as quick replies, rather than guessing.
 - propose_task suggests creating or editing one task; to mark a task done, propose it with status DONE. propose_delete suggests deleting one task. Nothing changes until the student confirms the card the app shows, so say that you've proposed it, not that it's done.
 
@@ -285,7 +285,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "list_courses",
     description:
-      "List the courses in the student's open semester, with each course's final exam date if set.",
+      "List the courses in the student's open semester, with each course's exam date if set.",
     input_schema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -350,12 +350,12 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "propose_course",
     description:
-      "Propose adding one course to the open semester, optionally with its final exam date. The student confirms or dismisses it in the app.",
+      "Propose adding one course to the open semester, optionally with its exam date. The student confirms or dismisses it in the app.",
     input_schema: {
       type: "object",
       properties: {
         name: { type: "string", description: "Course name, max 100 characters." },
-        finalDate: { type: "string", description: "Final exam date, YYYY-MM-DD. Omit if unknown." },
+        finalDate: { type: "string", description: "Exam date, YYYY-MM-DD. Omit if unknown." },
       },
       required: ["name"],
       additionalProperties: false,
@@ -375,7 +375,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_grade_sheet",
     description:
-      "Read one course's grade sheet: each graded item's label, its weight (percent of the course grade, 0 when not set) and its score if marked. A course with no saved sheet returns its imported assignments and final as unweighted rows, with saved: false.",
+      "Read one course's grade sheet: each graded item's label, its weight (percent of the course grade, 0 when not set) and its score if marked. A course with no saved sheet returns its imported assignments and exam as unweighted rows, with saved: false.",
     input_schema: {
       type: "object",
       properties: { course: { type: "string", description: "Exact course name from list_courses." } },
@@ -532,6 +532,9 @@ export interface GradeSheetView {
 const ASSIGNMENT_NAME = /^(ממ\s*["״']?\s*[ןנחםמ]|מטלה|אופל|maman|mamah|mamach|assignment)/i;
 export const FINAL_TASK_ID = "final-exam";
 
+// Exams were named "Final Exam" until 2.17; saved names from then read as "Exam".
+export const examName = (name: string): string => name.replace(/^final exam(?=\s*$|\s+[-–]\s)/i, "Exam");
+
 const FINAL_NAME = /^final|^exam|בחינ|מבחן/i;
 const rowNumber = (label: string) => {
   const d = ASSIGNMENT_NAME.test(label.trim()) ? label.match(/\d+/) : null;
@@ -566,7 +569,7 @@ export const gradeSheetView = (
       .filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && typeof r.label === "string")
       .slice(0, MAX_GRADE_ROWS)
       .map((r) => ({
-        label: (r.label as string).slice(0, 120),
+        label: examName(r.label as string).slice(0, 120),
         weight: typeof r.weight === "number" && Number.isFinite(r.weight) ? r.weight : 0,
         ...(typeof r.score === "number" && Number.isFinite(r.score) ? { score: r.score } : {}),
       }));
@@ -582,7 +585,7 @@ export const gradeSheetView = (
   const final = tasks.find((t) => t.id === FINAL_TASK_ID);
   const rows = [
     ...assignments.map((t) => ({ label: t.name.trim(), weight: 0 })),
-    ...(skips.includes("#final") ? [] : [{ label: final?.name.trim() || "Final exam", weight: 0 }]),
+    ...(skips.includes("#final") ? [] : [{ label: final?.name.trim() || "Exam", weight: 0 }]),
   ];
   return { saved: false, rows, total: 0 };
 };

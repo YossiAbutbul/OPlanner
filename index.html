@@ -23,7 +23,8 @@
     <!-- Short title — the standalone window prepends the manifest name,
          and a long title here just produces "OPlanner - OPlanner - ...". -->
     <title>OPlanner</title>
-    <meta name="description" content="Track assignments, count down to finals, and import your course calendar. Built for students." />
+    <link rel="canonical" href="https://oplanner-one.vercel.app/" />
+    <meta name="description" content="Track assignments, count down to exams, and import your course calendar. Built for students." />
 
     <!-- Open Graph (Facebook, WhatsApp, LinkedIn) -->
     <meta property="og:type" content="website" />
@@ -47,9 +48,44 @@
          dark chrome as the in-app sidebars. -->
     <meta name="theme-color" content="#0e0f12" />
     <meta name="color-scheme" content="light dark" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "OPlanner",
+        "url": "https://oplanner-one.vercel.app/",
+        "description": "A semester planner for students: courses, assignments, lectures, grades and exams on one page.",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Any",
+        "image": "https://oplanner-one.vercel.app/og-image.png",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "sameAs": "https://github.com/YossiAbutbul/OPlanner"
+      }
+    </script>
+    <!-- recover.js sets data-js, so the text below is never seen while the app loads. -->
+    <style>
+      [data-js] .no-js { display: none; }
+      .no-js { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem; font: 1rem/1.6 system-ui, sans-serif; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- For readers that don't run JavaScript. The app takes its place. -->
+      <main class="no-js">
+        <h1>OPlanner: your semester, all on one page</h1>
+        <p>A free planner for students. Courses, assignments, lectures, grades and exams in one place, on your phone and your computer.</p>
+        <ul>
+          <li>Import the .ics calendar from your university: courses are created and filled with their deadlines.</li>
+          <li>See what's due this week, what's overdue, and the countdown to every exam.</li>
+          <li>Keep track of which recorded lectures you've watched and which are left.</li>
+          <li>Work out your grade in each course, and what is still open.</li>
+          <li>Get reminders before a deadline, even when it's closed.</li>
+          <li>Ask the study assistant, or connect Claude or ChatGPT to your planner.</li>
+        </ul>
+        <p>OPlanner needs JavaScript to run. Turn it on, then reload the page to sign in.</p>
+        <p><a href="./privacy.html">Privacy</a> · <a href="https://github.com/YossiAbutbul/OPlanner">GitHub</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

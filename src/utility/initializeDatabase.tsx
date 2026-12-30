@@ -429,7 +429,7 @@ export const setCourseFinalDate = async (
       } else {
         const courseTitle = course.replace(/\b\w/g, (c) => c.toUpperCase());
         await setDoc(finalTaskRef, {
-          name: `Final Exam – ${courseTitle}`,
+          name: `Exam – ${courseTitle}`,
           dueDate: date,
           status: "PENDING",
           isFinal: true,
@@ -445,7 +445,7 @@ export const setCourseFinalDate = async (
     }
     return true;
   } catch (error) {
-    console.error("Error setting course final date:", error);
+    console.error("Error setting course exam date:", error);
     return false;
   }
 };

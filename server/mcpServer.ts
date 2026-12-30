@@ -98,7 +98,7 @@ export const makeServer = (data: Planner, now: Now, tz: string, changes: Writer 
     {
       title: "Lecture progress",
       description:
-        "How many lectures were watched in each current course, which is next and where it was stopped, and how many a week finish them before the final. Give a course for just that one.",
+        "How many lectures were watched in each current course, which is next and where it was stopped, and how many a week finish them before the exam. Give a course for just that one.",
       inputSchema: z.object({ course: course.optional() }),
       annotations,
       _meta,
@@ -149,7 +149,7 @@ export const makeServer = (data: Planner, now: Now, tz: string, changes: Writer 
     {
       title: "Course details",
       description:
-        "One course: its final exam, open tasks, lecture progress, grades and weights, past exams solved, links and notes.",
+        "One course: its exam, open tasks, lecture progress, grades and weights, past exams solved, links and notes.",
       inputSchema: z.object({ course }),
       annotations,
       _meta,

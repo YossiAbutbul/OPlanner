@@ -1,3 +1,4 @@
+import { examName } from "../utility/examName";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { seg } from "../utility/firestorePath";
@@ -130,7 +131,7 @@ const normalizeGradeSkips = (data: unknown): string[] | undefined => {
     ...new Set(
       data
         .filter((k): k is string => typeof k === "string" && k.length > 0)
-        .map((k) => k.slice(0, MAX_GRADE_LABEL_LEN))
+        .map((k) => examName(k).toLowerCase().slice(0, MAX_GRADE_LABEL_LEN))
     ),
   ].slice(0, MAX_GRADE_SKIPS);
   return keys.length ? keys : undefined;
@@ -150,7 +151,7 @@ const normalizeGradeItems = (data: unknown): GradeItem[] | undefined => {
     .map((i) => {
       const item: GradeItem = {
         id: i.id as string,
-        label: (i.label as string).slice(0, MAX_GRADE_LABEL_LEN),
+        label: examName(i.label as string).slice(0, MAX_GRADE_LABEL_LEN),
         weight: normalizeNumber(i.weight, 0, 100) ?? 0,
       };
       const score = normalizeNumber(i.score, 0, 100);
