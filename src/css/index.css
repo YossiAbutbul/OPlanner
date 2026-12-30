@@ -356,6 +356,9 @@
   :root { --kb-move: 0ms; }
 }
 
+/* Some air between the field in use and the keyboard. */
+:root[data-keyboard] :is(input, textarea) { scroll-margin-block: 1.25rem; }
+
 /* iPhones zoom the whole page into any field with smaller text. */
 @media (max-width: 600px) {
   /* Names in the grade table only while typing: they barely fit as it is.

@@ -188,10 +188,7 @@
     height: 100svh;
     z-index: var(--z-mobile-nav);
     transform: translateX(100%);
-    transition:
-      transform var(--dur-3) var(--ease-out),
-      height var(--kb-move),
-      top var(--kb-move);
+    transition: transform var(--dur-3) var(--ease-out);
     padding-top: calc(1.1rem + env(safe-area-inset-top, 0px));
   }
 
@@ -205,6 +202,11 @@
 
   .rs.mobile-open {
     transform: translateX(0);
+    /* Only while it shows: closed, resizing it is work nobody sees. */
+    transition:
+      transform var(--dur-3) var(--ease-out),
+      height var(--kb-move),
+      top var(--kb-move);
     box-shadow: -12px 0 40px rgba(0, 0, 0, 0.35);
   }
 

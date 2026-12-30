@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { watchKeyboard } from "./keyboard";
 
 const kb = () => document.documentElement.style.getPropertyValue("--kb");
@@ -15,6 +15,8 @@ describe("watchKeyboard", () => {
     Object.defineProperty(window, "innerHeight", { value: 800, configurable: true });
     Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
     document.body.innerHTML = "<input id='a'><button id='b'></button>";
+    Element.prototype.scrollIntoView = vi.fn();
+    window.matchMedia = vi.fn(() => ({ matches: false })) as never;
     stop = watchKeyboard();
   });
   afterEach(() => {
@@ -32,6 +34,22 @@ describe("watchKeyboard", () => {
     expect(kb()).toBe("240px");
     show(800);
     expect(kb()).toBe("0px");
+  });
+
+  it("slides an open dialog from where it was, once per change", () => {
+    const dialog = document.createElement("div");
+    dialog.className = "app-modal";
+    document.body.append(dialog);
+    dialog.getBoundingClientRect = () => ({ top: 500 - parseInt(kb() || "0") }) as DOMRect;
+    const animate = vi.fn(() => ({ cancel: vi.fn() }));
+    dialog.animate = animate as never;
+    document.getElementById("a")!.focus();
+    show(460);
+    show(460);
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate).toHaveBeenCalledWith({ translate: ["0 340px", "0 0"] }, expect.anything());
+    show(800);
+    expect(animate).toHaveBeenLastCalledWith({ translate: ["0 -340px", "0 0"] }, expect.anything());
   });
 
   it("ignores browser bars, pinch zoom, and a shrink with no field in use", () => {

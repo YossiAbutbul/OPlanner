@@ -6,9 +6,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /* The room left above the keyboard is all the dialog gets. */
+  /* The room left above the keyboard is all the dialog gets; keyboard.ts
+     slides it there. */
   padding: calc(var(--space-4) + var(--vvt)) var(--space-4) calc(var(--space-4) + var(--kb));
-  transition: padding var(--kb-move);
   box-sizing: border-box;
   z-index: var(--z-modal-overlay);
 }
@@ -810,7 +810,6 @@ form > .note-or-error {
      what showed of it (EditorModal). */
   .modal-pages.is-notes {
     height: var(--notes-height, calc(92svh - 12rem));
-    transition: height var(--kb-move);
   }
   .modal-pages.is-notes > .modal-main-page { height: 0; overflow: hidden; }
 }
