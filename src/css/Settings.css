@@ -37,8 +37,11 @@
 
 .stg:not(.is-narrow) .stg-panel {
   grid-area: 2 / 2;
-  padding: 0.35rem 1.75rem 1.75rem;
+  /* Room for the scrollbar is always kept, so a page that grows doesn't move.
+     The right padding is smaller to make up for it. */
+  padding: 0.35rem 1.25rem 1.75rem 1.75rem;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 
