@@ -14,7 +14,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 
 // Stepper: − [number] + with min/max clamping. Keeps the setup inputs touch
 // friendly and avoids tiny native number spinners.
-const Stepper: React.FC<{
+export const Stepper: React.FC<{
   id: string;
   value: number;
   min: number;

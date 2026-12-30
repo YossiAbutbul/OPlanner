@@ -15,6 +15,8 @@ import CourseCalendar from "./CourseCalendar";
 import CourseInfoPanel from "./CourseInfoPanel";
 import ExamsPanel from "./ExamsPanel";
 import GradesPanel from "./GradesPanel";
+import LectureCard from "./LectureCard";
+import LecturesPanel from "./LecturesPanel";
 import DayTasksModal from "./DayTasksModal";
 import DeleteModal from "./DeleteModal";
 import TabSettingsModal from "./TabSettingsModal";
@@ -24,7 +26,10 @@ import { useToast } from "../context/ToastContext";
 import { CourseTab, YearTreeData } from "../App";
 import { IcsEvent } from "../utility/parseIcs";
 import { courseColor } from "../utility/courseColor";
-import { isOverdue } from "../utility/dayCalendar";
+import { isOverdue, toIso } from "../utility/dayCalendar";
+import { isLecture, sortLectures } from "../utility/lectures";
+import { FINAL_TASK_ID } from "../services/homework";
+import type { LectureFields } from "../types/models";
 
 interface MainContentProps {
   years: YearTreeData[];
@@ -98,7 +103,7 @@ const MainContent: React.FC<MainContentProps> = ({
   activeTab,
   onCloseMobile,
 }) => {
-  const { homework, fetchHomework, addHomework, removeHomework } = useHomework();
+  const { homework, fetchHomework, addHomework, saveMany, removeHomework } = useHomework();
   const [filteredHomework, setFilteredHomework] = useState<HomeworkEntry[]>([]);
   const [isHomeworkModalOpen, setHomeworkModalOpen] = useState(false);
   const [isLoadingAction, setIsLoadingAction] = useState(false);
@@ -116,19 +121,23 @@ const MainContent: React.FC<MainContentProps> = ({
   }, []);
   const toast = useToast();
   const [prefillDate, setPrefillDate] = useState<string | null>(null);
+  const [prefillLecture, setPrefillLecture] = useState<string | null>(null);
   const [dayModalDate, setDayModalDate] = useState<string | null>(null);
   const [editTask, setEditTask] = useState<HomeworkEntry | null>(null);
 
   // Course summary for the Overview tab: the same figures the semester
   // overview shows, scoped to this course.
+  // Lectures have their own tab and count: they're watched, not handed in.
+  const lectures = useMemo(() => sortLectures(filteredHomework.filter(isLecture)), [filteredHomework]);
+  const tableTasks = useMemo(() => filteredHomework.filter((t) => !isLecture(t)), [filteredHomework]);
   const courseTotals = useMemo(() => {
-    const completed = filteredHomework.filter((t) => t.status === "COMPLETED").length;
-    const overdue = filteredHomework.filter(
+    const completed = tableTasks.filter((t) => t.status === "COMPLETED").length;
+    const overdue = tableTasks.filter(
       (t) => t.status === "PENDING" && !t.ignoreOverdue && isOverdue(t.dueDate, t.endTime ?? t.startTime)
     ).length;
-    const pending = filteredHomework.filter((t) => t.status === "PENDING").length - overdue;
-    return { total: filteredHomework.length, completed, pending, overdue };
-  }, [filteredHomework]);
+    const pending = tableTasks.filter((t) => t.status === "PENDING").length - overdue;
+    return { total: tableTasks.length, completed, pending, overdue };
+  }, [tableTasks]);
   const courseCompletionPct =
     courseTotals.total > 0 ? Math.round((courseTotals.completed / courseTotals.total) * 100) : 0;
   const [confirmDelete, setConfirmDelete] = useState<HomeworkEntry | null>(null);
@@ -165,12 +174,10 @@ const MainContent: React.FC<MainContentProps> = ({
     if (el) el.scrollTop = 0;
   }, [activeTab]);
 
-  const tableTasks = filteredHomework;
-
   // Inner tab inside the course view: Tasks (chart + calendar + table)
   // vs. Course info (links table + notes). Reset to "tasks" whenever the
   // user switches courses so they don't land on the info tab unexpectedly.
-  type CourseInnerTab = "overview" | "exams" | "grades" | "info";
+  type CourseInnerTab = "overview" | "lectures" | "exams" | "grades" | "info";
   const [courseInnerTab, setCourseInnerTab] = useState<CourseInnerTab>("overview");
   useEffect(() => { setCourseInnerTab("overview"); }, [activeTab?.course, activeTab?.semester, activeTab?.year]);
 
@@ -178,6 +185,30 @@ const MainContent: React.FC<MainContentProps> = ({
   const currentYear = years.find((y) => y.year === selectedYear) || null;
   const currentSemester =
     currentYear?.semesters.find((s) => s.name === selectedSemester) || null;
+
+  const activeCourseInfo = activeTab
+    ? years
+        .find((y) => y.year === activeTab.year)
+        ?.semesters.find((s) => s.key === activeTab.semester || s.name === activeTab.semester)
+        ?.courses.find((c) => c.name === activeTab.course)
+    : undefined;
+  const finalDate =
+    filteredHomework.find((t) => t.id === FINAL_TASK_ID)?.dueDate ?? activeCourseInfo?.finalDate;
+
+  const openEditor = (t: HomeworkEntry) => {
+    setEditTask(t);
+    setHomeworkModalOpen(true);
+  };
+
+  // The next in line: a week after the last one, numbered on.
+  const addLecture = () => {
+    const last = lectures[lectures.length - 1];
+    const d = last ? new Date(`${last.dueDate}T00:00:00`) : new Date();
+    if (last) d.setDate(d.getDate() + 7);
+    setPrefillDate(toIso(d));
+    setPrefillLecture(`Lecture ${lectures.length + 1}`);
+    setHomeworkModalOpen(true);
+  };
 
   const handleSaveHomework = async (
     id: string | null,
@@ -191,7 +222,8 @@ const MainContent: React.FC<MainContentProps> = ({
     startTime?: string,
     endTime?: string,
     notes?: string,
-    color?: string
+    color?: string,
+    lecture?: LectureFields
   ) => {
     if (!activeTab) return;
     const { year, semester } = activeTab;
@@ -212,12 +244,15 @@ const MainContent: React.FC<MainContentProps> = ({
         startTime,
         endTime,
         notes,
-        color
+        color,
+        undefined,
+        lecture
       );
       setCalDate(dueDate);
       setHomeworkModalOpen(false);
-      toast.success(id ? "Task updated" : "Task added", {
-        description: `${name}\nDue ${dueDate} · ${course}`,
+      const isLec = lecture?.kind === "lecture";
+      toast.success(`${isLec ? "Lecture" : "Task"} ${id ? "updated" : "added"}`, {
+        description: `${name}\n${isLec ? "" : "Due "}${dueDate} · ${course}`,
       });
     } finally {
       setIsLoadingAction(false);
@@ -365,7 +400,8 @@ const MainContent: React.FC<MainContentProps> = ({
             <div className="course-inner-tabs" role="tablist" data-active={courseInnerTab}>
               {([
                 ["overview", "Overview"],
-                ["info", "Course info"],
+                ["lectures", "Lectures"],
+                ["info", "Info"],
                 ["exams", "Exams"],
                 ["grades", "Grades"],
               ] as const).map(([key, label]) => (
@@ -392,10 +428,22 @@ const MainContent: React.FC<MainContentProps> = ({
             <div className="course-tab-anim" key={courseInnerTab}>
             {courseInnerTab === "overview" ? (
               <div className="course-overview">
+                {lectures.length > 0 && (
+                  <div className="course-lectures">
+                    <LectureCard
+                      activeTab={activeTab}
+                      lectures={lectures}
+                      finalDate={finalDate}
+                      onSave={saveMany}
+                      onEdit={openEditor}
+                      onOpenAll={() => setCourseInnerTab("lectures")}
+                    />
+                  </div>
+                )}
                 <OverviewStats
                   totals={courseTotals}
                   completionPct={courseCompletionPct}
-                  tasks={filteredHomework}
+                  tasks={tableTasks}
                   colorOf={(t) => {
                     if (t.color) return t.color;
                     const c = currentSemester?.courses.find((co) => co.name === t.course);
@@ -436,10 +484,21 @@ const MainContent: React.FC<MainContentProps> = ({
                   />
                 </div>
               </div>
+            ) : courseInnerTab === "lectures" ? (
+              <LecturesPanel
+                key={`${activeTab.year}|${activeTab.semester}|${activeTab.course}`}
+                activeTab={activeTab}
+                lectures={lectures}
+                loading={tableLoading}
+                finalDate={finalDate}
+                onSave={saveMany}
+                onEdit={openEditor}
+                onAdd={addLecture}
+              />
             ) : courseInnerTab === "exams" ? (
               <ExamsPanel activeTab={activeTab} />
             ) : courseInnerTab === "grades" ? (
-              <GradesPanel activeTab={activeTab} tasks={filteredHomework} />
+              <GradesPanel activeTab={activeTab} tasks={tableTasks} />
             ) : (
               <CourseInfoPanel
                 activeTab={activeTab}
@@ -526,12 +585,14 @@ const MainContent: React.FC<MainContentProps> = ({
             onClose={() => {
               setHomeworkModalOpen(false);
               setPrefillDate(null);
+              setPrefillLecture(null);
               setEditTask(null);
             }}
             onSave={handleSaveHomework}
             selectedCourseData={activeTab}
             editHomework={editTask}
             prefilledDueDate={prefillDate}
+            prefilledLecture={prefillLecture}
             isLoading={isLoadingAction}
             availableCourses={(activeTab
               // Tasks save to the active course's own semester, which for a

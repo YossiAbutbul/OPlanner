@@ -121,31 +121,11 @@
 
 /* Header */
 
-.rs-head {
-  padding: 0 0.4rem 0.85rem;
-  border-bottom: 1px solid var(--rs-border);
-  margin-bottom: 0.85rem;
-}
-
 .rs-eyebrow {
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--rs-text-muted);
   line-height: 1.2;
-}
-
-.rs-title {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--rs-text);
-  letter-spacing: -0.01em;
-  margin: 0 0 0.55rem;
-}
-
-.rs-title-italic {
-  font-style: normal;
-  font-weight: 700;
-  color: var(--rs-text);
 }
 
 .rs-scope-row {
@@ -155,11 +135,6 @@
   gap: 0.5rem;
 }
 
-.rs-scope-label {
-  font-size: 0.8rem;
-  color: var(--rs-text-muted);
-}
-
 .rs-count {
   font-size: 0.78rem;
   color: var(--rs-text-muted);
@@ -167,42 +142,6 @@
 }
 
 /* Empty state */
-
-.rs-empty {
-  margin-top: 2.5rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  color: var(--rs-text-muted);
-  gap: 0.5rem;
-  padding: 1.25rem 1rem;
-  animation: rs-empty-in 0.5s var(--ease-out) both;
-}
-
-.rs-empty-badge {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 0.4rem;
-  border-radius: 50%;
-  color: var(--rs-accent);
-  background: radial-gradient(
-    circle at center,
-    rgba(29, 185, 84, 0.18),
-    rgba(29, 185, 84, 0.04) 70%
-  );
-  box-shadow:
-    0 0 0 1px rgba(29, 185, 84, 0.22) inset,
-    0 6px 22px rgba(29, 185, 84, 0.12);
-}
-
-.rs-empty-badge svg {
-  stroke-dasharray: 30;
-  stroke-dashoffset: 30;
-  animation: rs-empty-check 0.55s 0.25s var(--ease-in-out) forwards;
-}
 
 .rs-empty-title {
   margin: 0;
@@ -224,22 +163,6 @@
   from {
     opacity: 0;
     transform: translateY(8px);
-  }
-}
-
-@keyframes rs-empty-check {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rs-empty {
-    animation: none;
-  }
-  .rs-empty-badge svg {
-    animation: none;
-    stroke-dashoffset: 0;
   }
 }
 
@@ -432,37 +355,6 @@
 
 .rs-day-today:active {
   transform: scale(0.96);
-}
-
-.rs-day-add {
-  min-height: 36px;
-  padding: 0.45rem 1rem;
-  border-radius: var(--radius-button);
-  font-size: var(--text-sm);
-  font-weight: 650;
-  cursor: pointer;
-  font-family: inherit;
-  background: var(--color-accent);
-  color: #ffffff;
-  border: 1px solid var(--color-accent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    border-color var(--dur-1) var(--ease-out),
-    transform var(--dur-press) var(--ease-out);
-}
-
-.rs-day-add:hover {
-  background: var(--color-accent-hover);
-  border-color: var(--color-accent-hover);
-}
-
-.rs-day-add:active {
-  transform: scale(var(--press-scale));
-  background: var(--color-accent-active);
 }
 
 .rs-day-allday {
@@ -824,90 +716,6 @@
   justify-content: start;
 }
 
-/* Notes toolbar + expand overlay */
-.tb-notes-toolbar {
-  display: flex;
-  gap: 0.25rem;
-  margin: 0.25rem 0 0.3rem;
-}
-
-.tb-notes-btn {
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--label);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-family: inherit;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  line-height: 1;
-}
-
-.tb-notes-btn:hover {
-  background: var(--surface-2);
-  border-color: var(--border-strong);
-}
-
-.tb-notes-expand {
-  margin-left: auto;
-}
-
-.tb-notes-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
-  z-index: var(--z-popover);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-}
-
-.tb-notes-overlay-panel {
-  background: var(--elevated);
-  border-radius: var(--radius-xl);
-  width: min(800px, 100%);
-  height: min(600px, 100%);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  box-shadow: var(--shadow-lg);
-}
-
-.tb-notes-overlay-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.7rem 1rem;
-  border-bottom: 1px solid var(--separator);
-  font-weight: 650;
-  color: var(--label);
-}
-
-.tb-notes-overlay-head .tb-notes-toolbar {
-  margin: 0;
-}
-
-.tb-notes-overlay-textarea {
-  flex: 1;
-  width: 100%;
-  border: none;
-  outline: none;
-  padding: 1rem 1.2rem;
-  font-family: inherit;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  resize: none;
-  color: var(--label);
-  background: transparent;
-  box-sizing: border-box;
-}
-
 .tb-color-swatch {
   width: 22px;
   height: 22px;
@@ -927,52 +735,6 @@
 .tb-color-swatch-active {
   border-color: var(--elevated);
   box-shadow: 0 0 0 2px var(--label-3);
-}
-
-.tb-color-swatch-custom {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  box-sizing: border-box;
-  background: conic-gradient(
-    from 0deg,
-    #ff3b30,
-    #ff9500,
-    #ffcc00,
-    #34c759,
-    #00c7be,
-    #30b0c7,
-    #007aff,
-    #5856d6,
-    #af52de,
-    #ff2d55,
-    #ff3b30
-  );
-  display: inline-block;
-  position: relative;
-  overflow: hidden;
-  cursor: pointer;
-  flex-shrink: 0;
-  margin: 0;
-  padding: 0;
-  transition: transform var(--dur-1) var(--ease-out);
-}
-
-.tb-color-swatch-custom:hover {
-  transform: scale(1.1);
-}
-
-.tb-color-swatch-custom input[type="color"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  border: none;
-  padding: 0;
-  margin: 0;
 }
 
 /* All-day checkbox (modal) */
@@ -1170,161 +932,6 @@
 }
 
 /* Early warnings above the suggestions: what needs planning soon. */
-.rs-agent-risks {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.rs-agent-risk {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, #ffb547 22%, transparent);
-  background: color-mix(in srgb, #ffb547 7%, rgba(30, 32, 38, 0.85));
-  animation: rs-chip-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
-  transition:
-    transform 100ms var(--ease-out),
-    background var(--dur-1) var(--ease-out),
-    border-color var(--dur-1) var(--ease-out);
-}
-
-.rs-agent-risk:not(.is-asking):hover {
-  border-color: color-mix(in srgb, #ffb547 38%, transparent);
-  background: color-mix(in srgb, #ffb547 11%, rgba(30, 32, 38, 0.85));
-}
-
-.rs-agent-risk:has(.rs-agent-risk-open:active:not(:disabled)) {
-  transform: scale(0.98);
-}
-
-.rs-agent-risk-open {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  /* Room on the left for the close button. */
-  padding: 0.6rem 0.7rem 0.6rem 1.9rem;
-  border: none;
-  border-radius: inherit;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.rs-agent-risk-open:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.rs-agent-corner {
-  position: absolute;
-  top: 0.35rem;
-  left: 0.35rem;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--rs-text-soft);
-  opacity: 0.55;
-  cursor: pointer;
-  transition: opacity var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
-}
-
-.rs-agent-corner:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* After the close button: when should this come back? */
-.rs-agent-snooze {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.55rem 0.7rem 0.6rem 1.9rem;
-  animation: rs-empty-in 0.25s var(--ease-out) both;
-}
-
-.rs-agent-nudge-body .rs-agent-snooze {
-  padding: 0;
-}
-
-/* The question on its own line, the answers under it. */
-.rs-agent-snooze-q {
-  flex-basis: 100%;
-  margin-bottom: 0.1rem;
-  color: var(--rs-text);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.rs-agent-risk-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  color: #ffc36b;
-  background: color-mix(in srgb, #ffb547 16%, transparent);
-}
-
-.rs-agent-risk-body {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 0.1rem;
-}
-
-.rs-agent-risk-label {
-  color: #ffc36b;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.rs-agent-risk-title {
-  color: var(--rs-text);
-  font-size: 0.82rem;
-  font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.rs-agent-risk-cta {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  color: var(--rs-accent);
-  font-size: 0.74rem;
-  font-weight: 700;
-}
-
-/* The arrow leans toward where the tap takes you (RTL: left). */
-.rs-agent-risk-cta svg {
-  transition: transform var(--dur-1) var(--ease-out);
-}
-
-.rs-agent-risk-open:hover:not(:disabled) .rs-agent-risk-cta svg {
-  transform: translateX(-3px);
-}
-
 .rs-agent-starters {
   display: flex;
   flex-direction: column;
@@ -1830,124 +1437,6 @@
 
 /* Pill field with the send button inset concentrically: outer radius =
    button radius (14px) + padding (4px). */
-/* Warnings and the nudge above the input: one column, one gap, the
-   input's width. */
-.rs-agent-dock {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0 0.2rem;
-}
-
-.rs-agent-dock:not(:empty) {
-  margin-bottom: 0.5rem;
-}
-
-.rs-agent-dock .rs-agent-risks {
-  gap: 0.5rem;
-}
-
-/* The Assistant speaking first, just above the input. */
-.rs-agent-nudge {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
-  padding: 0.65rem 0.7rem 0.7rem 2rem;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: color-mix(in srgb, #20232a 88%, transparent);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 8px 22px -12px rgba(0, 0, 0, 0.6);
-  transform-origin: 50% 100%;
-  animation: rs-chip-in 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
-}
-
-/* An early warning: the nudge's card in amber. */
-.rs-agent-nudge.is-warn {
-  border-color: color-mix(in srgb, #ffb547 26%, transparent);
-  background: color-mix(in srgb, #ffb547 8%, rgba(30, 32, 38, 0.88));
-}
-
-.rs-agent-nudge.is-warn .rs-agent-nudge-mark {
-  color: #ffc36b;
-}
-
-/* Why it's here ("מחר · אין זמן לימוד ביומן"), small above the title. */
-.rs-agent-nudge-kicker {
-  display: block;
-  margin-bottom: 0.1rem;
-  color: #ffc36b;
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-
-.rs-agent-nudge-mark {
-  flex: none;
-  margin-top: 0.1rem;
-  color: #a9c8ff;
-}
-
-.rs-agent-nudge-body {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 0.55rem;
-}
-
-.rs-agent-nudge-text {
-  margin: 0;
-  color: var(--rs-text);
-  font-size: 0.84rem;
-  line-height: 1.4;
-}
-
-.rs-agent-nudge-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.rs-agent-nudge-btn {
-  height: 28px;
-  padding: 0 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--rs-text-soft);
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    filter var(--dur-1) var(--ease-out),
-    transform 100ms var(--ease-out);
-}
-
-.rs-agent-nudge-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.09);
-}
-
-.rs-agent-nudge-btn.is-primary {
-  border-color: transparent;
-  background: var(--rs-accent);
-  color: #fff;
-}
-
-.rs-agent-nudge-btn.is-primary:hover:not(:disabled) {
-  background: var(--rs-accent);
-  filter: brightness(1.08);
-}
-
-.rs-agent-nudge-btn:active:not(:disabled) {
-  transform: scale(0.95);
-}
-
-.rs-agent-nudge-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
 /* Likely answers to the Assistant's question, one tap each. */
 .rs-agent-quick {
   display: flex;
@@ -2207,7 +1696,6 @@
   .rs-agent-hello,
   .rs-agent-mic.is-on,
   .rs-agent-mark-spark,
-  .rs-agent-nudge,
   .rs-agent-quick-btn,
   .rs-agent-chip,
   .rs-agent-msg,

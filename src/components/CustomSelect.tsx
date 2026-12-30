@@ -1,5 +1,6 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { usePopover } from "../hooks/usePopover";
 import "../css/CustomSelect.css";
 
 export interface CustomSelectOption {
@@ -24,59 +25,14 @@ const CustomSelect: React.FC<Props> = ({
   id,
   disabled = false,
 }) => {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
+  const { open, setOpen, pos, wrapRef, popRef } = usePopover(240, (rect) => ({ left: rect.left, width: rect.width }));
 
   const selected = options.find((o) => o.value === value);
 
   // Force-close if the control becomes disabled while open.
   useEffect(() => {
     if (disabled && open) setOpen(false);
-  }, [disabled, open]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const update = () => {
-      const rect = wrapRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const popH = popRef.current?.offsetHeight ?? 240;
-      const below = window.innerHeight - rect.bottom;
-      const above = rect.top;
-      const openUp = below < popH + 12 && above > below;
-      const top = openUp ? rect.top - popH - 6 : rect.bottom + 6;
-      setPos({ top, left: rect.left, width: rect.width });
-    };
-    update();
-    const raf = requestAnimationFrame(update);
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!wrapRef.current?.contains(t) && !popRef.current?.contains(t)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown, true);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown, true);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  }, [disabled, open, setOpen]);
 
   return (
     <div className="cs-wrap" ref={wrapRef}>

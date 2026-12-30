@@ -8,10 +8,9 @@
   /* The sidebar's width var is its content box: add its side padding
      (0.85rem each) and 1px border to clear its real edge. */
   right: calc(var(--rsidebar-w) + 1.7rem + 1px + 0.6rem);
-  display: flex;
-  /* Newest toast stays closest to the corner; the stack grows upward. */
-  flex-direction: column-reverse;
-  gap: 0.65rem;
+  /* Toasts sit on this bottom edge, the newest in front and the older ones
+     behind it (ToastList.tsx places them). */
+  --toast-info: #3b82f6;
   z-index: var(--z-toast);
   width: 340px;
   max-width: calc(100vw - var(--rsidebar-w) - 3.55rem - 1px);
@@ -27,8 +26,28 @@
 
 .toast {
   pointer-events: auto;
-  position: relative;
+  position: absolute;
+  bottom: 0;
+  left: 0;
   width: 100%;
+  /* One size for all: a title and two lines (STEP in ToastList.tsx). */
+  height: 84px;
+  /* Shrinking older toasts toward the top keeps the edge they show even. */
+  transform-origin: top center;
+  touch-action: pan-y;
+}
+
+/* Fills the gap to the toast below, so moving the pointer between two
+   fanned-out toasts doesn't close the stack. */
+.toast::before {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 10px;
+}
+
+.toast-body {
+  height: 100%;
   box-sizing: border-box;
   display: grid;
   /* Icon, message, then only the controls that exist (action, close), so
@@ -39,32 +58,36 @@
   grid-auto-columns: auto;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.85rem 0.6rem 0.85rem 0.85rem;
-  /* Dark chrome to match the sidebars (one cohesive system). */
-  background: rgba(24, 26, 30, 0.86);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0 0.6rem 0 0.85rem;
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+
+/* Behind the front toast only the card's edge shows, not its text. */
+.toast-behind .toast-body,
+.toast-behind .toast-card::after {
+  opacity: 0;
+}
+
+.toast-card {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  /* The app's own card, so it follows the light and dark themes. */
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.4),
-    0 4px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-md);
+  transition: box-shadow var(--dur-1) var(--ease-out);
   font-size: var(--text-sm);
   letter-spacing: var(--tracking-body);
   line-height: 1.35;
-  color: #f3f3f5;
+  color: var(--label);
   overflow: hidden;
-  /* Materialize from the corner it lives in (springs in ToastList.tsx). */
-  transform-origin: bottom right;
-  touch-action: pan-y;
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .toast {
-    background: #18191d;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
+/* Only the front one casts a shadow: three would add up to a dark smudge. */
+.toast-behind .toast-card {
+  box-shadow: none;
 }
 
 /* Icon in a colored, soft-tinted circle so the kind reads instantly. */
@@ -78,19 +101,17 @@
   flex-shrink: 0;
 }
 
-/* Bright tints: the toast is always dark, so icons need light-on-dark
-   colors to keep contrast. */
 .toast-success .toast-icon {
-  color: #4cd980;
-  background: rgba(29, 185, 84, 0.18);
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
 }
 .toast-error .toast-icon {
-  color: #ff7a7a;
-  background: rgba(255, 105, 97, 0.16);
+  color: var(--danger-text);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 .toast-info .toast-icon {
-  color: #7aa7ff;
-  background: rgba(110, 160, 255, 0.16);
+  color: var(--toast-info);
+  background: color-mix(in srgb, var(--toast-info) 14%, transparent);
 }
 
 /* Message and its optional second line share one column, so the icon and
@@ -105,19 +126,35 @@
 
 .toast-msg {
   min-width: 0;
-  word-wrap: break-word;
   font-weight: 500;
-  color: #f3f3f5;
+  color: var(--label);
 }
 
 /* Context under the message — what the toast is about, or what happens
    next if it carries an action. */
 .toast-desc {
   min-width: 0;
-  word-wrap: break-word;
   font-size: var(--text-xs);
   line-height: 1.3;
-  color: rgba(243, 243, 245, 0.7);
+  color: var(--label-3);
+}
+
+/* Clamped to three lines in all, however the text is split. */
+.toast-msg,
+.toast-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.toast-text-alone .toast-msg {
+  -webkit-line-clamp: 3;
+}
+
+.toast-text:not(.toast-text-lines) .toast-desc {
+  -webkit-line-clamp: 2;
 }
 
 /* Action button — primary accent, e.g. "Reload" on the update prompt. */
@@ -144,15 +181,13 @@
   background: var(--color-accent-active);
 }
 
-/* White ring on the dark toast — the global green ring is low-contrast
-   against the accent-green button. */
 .toast-action:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--label);
   outline-offset: 2px;
 }
 
 /* Sticky toasts have no auto-dismiss, so hide the TTL countdown bar. */
-.toast-sticky::after {
+.toast-sticky .toast-card::after {
   display: none;
 }
 
@@ -161,7 +196,7 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  color: #8a8a8a;
+  color: var(--label-3);
   width: 26px;
   height: 26px;
   padding: 0;
@@ -174,8 +209,8 @@
 }
 
 .toast-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: var(--fill-2);
+  color: var(--label);
 }
 
 .toast-close:focus-visible {
@@ -186,7 +221,7 @@
 /* TTL progress bar — shrinks to 0 over the auto-dismiss window so the
    user can see how long they have. Holds whenever ToastList pauses the
    dismiss timers, so the two stay in sync. */
-.toast::after {
+.toast-card::after {
   content: "";
   position: absolute;
   left: 0;
@@ -197,33 +232,21 @@
   animation: toast-progress var(--toast-ttl, 4500ms) linear forwards;
 }
 
-.toast-stack-held .toast::after {
+.toast-stack-held .toast-card::after {
   animation-play-state: paused;
 }
 
-.toast-success::after {
+.toast-success .toast-card::after {
   background: linear-gradient(to right, var(--color-accent), #4ade80);
 }
-.toast-error::after {
+.toast-error .toast-card::after {
   background: linear-gradient(to right, #d23030, #f87171);
 }
-.toast-info::after {
+.toast-info .toast-card::after {
   background: linear-gradient(to right, #3498db, #60a5fa);
 }
 
 /* Keyframes */
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    /* Rise and settle, critically damped: a toast wasn't thrown, so no
-       overshoot. */
-    transform: translateY(16px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
 
 @keyframes toast-progress {
   from { transform: scaleX(1); }
@@ -233,26 +256,16 @@
 /* Phone: full-width edge-to-edge, smaller padding. */
 @media (max-width: 480px) {
   .toast-stack {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 0.6rem);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 0.6rem + var(--kb));
+    transition: bottom var(--kb-move);
     right: 0.6rem;
     left: 0.6rem;
     width: auto;
     max-width: none;
   }
-  .toast {
-    padding: 0.75rem 0.8rem;
-    border-radius: var(--radius-lg);
-    transform-origin: bottom center;
-  }
   .toast-icon {
     width: 28px;
     height: 28px;
-  }
-  /* Belt and braces: ToastContext already drops transient toasts on a phone,
-     tab or installed PWA, where they clutter a small screen and cover the
-     thing just acted on. Only actionable prompts get this far. */
-  .toast:not(.toast-sticky) {
-    display: none;
   }
 }
 

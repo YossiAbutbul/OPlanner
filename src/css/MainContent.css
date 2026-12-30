@@ -4,11 +4,14 @@
   flex: 1;
   min-width: 0;
   height: 100vh;
-  /* Dynamic viewport height ג€” 100vh on mobile includes the area under the
-     URL bar, making the bottom of the scroll area unreachable. */
-  height: 100dvh;
+  /* The small viewport: the content never jumps as browser bars come and go. */
+  height: 100svh;
   min-height: 0;
   background: var(--canvas);
+  /* Ends above the keyboard, so every field can scroll into view. */
+  box-sizing: border-box;
+  padding-bottom: var(--kb);
+  transition: padding-bottom var(--kb-move);
 }
 
 .main-content {
@@ -32,13 +35,6 @@
   scrollbar-width: thin;
   border: none;
   background: transparent;
-}
-
-.tab-bar-empty {
-  padding: 0.6rem 1rem;
-  color: var(--label-3);
-  font-size: 0.9rem;
-  font-style: italic;
 }
 
 .tab {
@@ -181,134 +177,6 @@
   box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.04);
 }
 
-/* Course level: lighter strip */
-.tab-bar-course {
-  background: var(--strip-3);
-  padding: 0.25rem 0.6rem 0;
-  border-bottom: 1px solid var(--separator);
-}
-
-.tab-bar-course .tab.course-tab {
-  position: relative;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  padding: 0.5rem 0.55rem 0.5rem 0.8rem;
-  max-width: 200px;
-}
-
-.tab-bar-course .tab.active {
-  background: var(--canvas);
-  box-shadow: none;
-}
-
-.tab-label {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tab-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border: none;
-  background: transparent;
-  color: var(--label-3);
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-  opacity: 0.7;
-  flex-shrink: 0;
-  font-size: 18px;
-  line-height: 1;
-  font-weight: 500;
-  transition: opacity var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-
-.tab.course-tab:hover .tab-close,
-.tab.course-tab.active .tab-close {
-  opacity: 1;
-}
-
-.tab-close:hover {
-  color: var(--danger-text);
-}
-
-.tab-add {
-  color: var(--label-3);
-  font-size: 0.85rem;
-}
-
-.tab-add:hover {
-  color: var(--label-2);
-  background: var(--surface-3);
-}
-
-.add-course-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.35rem 0.5rem;
-}
-
-.add-course-inline input {
-  padding: 0.35rem 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
-  font-size: 0.85rem;
-  background: var(--surface);
-  color: var(--label);
-  outline: none;
-  width: 160px;
-}
-
-.add-course-inline input::placeholder {
-  color: var(--label-3);
-}
-
-.add-course-inline input:focus {
-  outline: none;
-}
-
-.add-course-inline button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-  background: transparent;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1;
-  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-
-.add-course-inline button.confirm {
-  color: var(--color-accent);
-}
-
-.add-course-inline button.confirm:hover:not(:disabled) {
-  background: var(--accent-tint);
-  color: var(--accent-text);
-}
-
-.add-course-inline button.cancel {
-  color: var(--label-3);
-}
-
-.add-course-inline button.cancel:hover:not(:disabled) {
-  background: var(--fill-2);
-  color: var(--danger-text);
-}
-
-.add-course-inline button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* Year-adding indicator */
 .year-adding {
   display: inline-flex;
@@ -381,15 +249,6 @@
 
 .empty-state p {
   margin: 0;
-}
-
-.right-sidebar {
-  width: 20%;
-  min-width: 250px;
-  background-color: var(--inverse);
-  color: var(--on-inverse);
-  padding: 1em;
-  overflow-y: auto;
 }
 
 /* Title */
@@ -497,6 +356,24 @@
   transition: color var(--dur-1) var(--ease-out);
 }
 
+/* Five tabs on a phone share the full width; the text eases down with the
+   narrowest screens so none is ever cut off. */
+@media (max-width: 600px) {
+  .course-inner-tabs {
+    display: flex;
+    align-self: stretch;
+    gap: 0;
+  }
+
+  .course-inner-tab {
+    flex: 1 1 auto;
+    min-height: 36px;
+    padding-inline: 0;
+    font-size: clamp(0.7rem, 3.5vw, 0.8125rem);
+    white-space: nowrap;
+  }
+}
+
 .course-inner-tab:hover {
   color: var(--label);
 }
@@ -581,26 +458,6 @@
   .course-tab-anim { animation: none; }
 }
 
-.course-row {
-  display: grid;
-  grid-template-columns: minmax(260px, 38fr) minmax(0, 62fr);
-  gap: 1rem;
-  align-items: stretch;
-  margin-bottom: 0.85rem;
-  flex-shrink: 0;
-}
-
-.course-progress {
-  background: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-lg);
-  padding: 0.85rem 1rem 1rem;
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  min-width: 0;
-}
-
 /* Course Overview tab: the same summary card as the semester overview
    (scoped to this course), with the month calendar full width beneath. */
 .course-overview {
@@ -639,6 +496,15 @@
     align-items: start;
   }
 
+  .course-overview:has(> .course-lectures) {
+    grid-template-areas: "cal lec" "cal side";
+    grid-template-rows: auto 1fr;
+  }
+
+  .course-overview .course-lectures {
+    grid-area: lec;
+  }
+
   .course-overview .course-calendar {
     grid-area: cal;
   }
@@ -668,38 +534,6 @@
   }
 }
 
-.course-filter-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.85rem;
-  background: var(--accent-tint);
-  border: 1px solid var(--accent-tint-strong);
-  border-radius: var(--radius-md);
-  margin-bottom: 0.85rem;
-  font-size: 0.85rem;
-  color: var(--label);
-}
-
-.course-filter-bar button {
-  margin-left: auto;
-  padding: 0.25rem 0.7rem;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-button-sm);
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--label-2);
-  cursor: pointer;
-  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-
-.course-filter-bar button:hover {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: #fff;
-}
-
 .homework-table-container {
   flex: 1;
   min-height: 0;
@@ -709,37 +543,6 @@
   background: var(--surface);
   border: 1px solid var(--separator);
   border-radius: var(--radius-lg);
-}
-
-@media (max-width: 900px) {
-  .course-row {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Progress Charts Section */
-.progress-charts {
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  margin-bottom: 30px;
-}
-
-.pie-chart {
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  background-color: var(--surface-3); /* Placeholder background */
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 1rem;
-  font-weight: bold;
-  color: var(--label-2);
-}
-.progress-chart-container{
-  justify-self: start;
-  width: fit-content;
 }
 
 /* Calendar Section */
@@ -764,17 +567,6 @@
 
 .main-layout::-webkit-scrollbar {
   width: 0px; /* Visible scrollbar */
-}
-
-/* Responsive Design */
-@media (max-width: 768px) {
-  .progress-charts {
-    flex-direction: column;
-  }
-
-  .pie-chart {
-    margin-bottom: 20px;
-  }
 }
 
 /* Hide scrollbar visually but keep scroll behavior */

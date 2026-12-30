@@ -34,15 +34,21 @@ interface Props {
   // Invoked when the user presses Ctrl/Cmd+S in the collapsed editor — lets the
   // host persist (task save / notes flush) instead of the browser saving the page.
   onSave?: () => void;
+  // The host opens the notes its own way (a page inside its dialog) instead
+  // of the overlay here.
+  onExpand?: () => void;
+  // Is that page: toolbar on top, fills its container, focused right away.
+  page?: boolean;
 }
 
-const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional", inlineToolbar = false, links, onSave }) => {
+const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional", inlineToolbar = false, links, onSave, onExpand, page = false }) => {
   const [expanded, setExpanded] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   // Height the editor took in the page, held by a placeholder while the
   // expanded editor is portaled out (so the form below doesn't jump).
   const [placeholderH, setPlaceholderH] = useState(0);
   const expand = () => {
+    if (onExpand) return onExpand();
     setPlaceholderH(wrapRef.current?.offsetHeight ?? 0);
     setExpanded(true);
   };
@@ -119,7 +125,12 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
     if (value === lastEmittedRef.current) return;
     if (sanitize(editor.getHTML()) === sanitize(value)) return;
     editor.commands.setContent(sanitize(value), { emitUpdate: false });
+    lastEmittedRef.current = value;
   }, [value, editor]);
+
+  useEffect(() => {
+    if (page) editor?.commands.focus("end");
+  }, [page, editor]);
 
   // Lock body scroll while the expanded overlay is open.
   useEffect(() => {
@@ -184,11 +195,11 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
   }, [expanded]);
 
   const body = (
-    <div ref={wrapRef} className={`ne-wrap ${inlineToolbar ? "ne-wrap-toolbar" : ""} ${expanded ? "ne-wrap-expanded" : ""}`}>
+    <div ref={wrapRef} className={`ne-wrap ${page ? "ne-wrap-page" : ""} ${inlineToolbar ? "ne-wrap-toolbar" : ""} ${expanded ? "ne-wrap-expanded" : ""}`}>
       {expanded && <div className="ne-backdrop" onMouseDown={saveNotes} />}
 
       <div className="ne-panel-box">
-        {(inlineToolbar || expanded) && (
+        {(inlineToolbar || expanded || page) && (
           <div className={expanded ? "ne-head" : "ne-inline-toolbar"}>
             {expanded && <span className="ne-title">Notes</span>}
             <NotesToolbar editor={editor} />
@@ -196,7 +207,7 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
               <button type="button" className="ne-close" onClick={saveNotes} title="Close" aria-label="Close">
                 <X size={16} strokeWidth={2.5} />
               </button>
-            ) : (
+            ) : page ? null : (
               <button
                 type="button"
                 className="ne-bar-expand"
@@ -210,7 +221,7 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
           </div>
         )}
 
-        <EditorContent editor={editor} className={expanded ? "ne-editor" : "ne-collapsed"} />
+        <EditorContent editor={editor} className={expanded || page ? "ne-editor" : "ne-collapsed"} />
 
         {expanded ? (
           <div className="ne-footer">
@@ -219,9 +230,9 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
             </button>
           </div>
         ) : (
-          // No toolbar bar here (HomeworkModal / TimeBlockModal) — keep a
+          // No toolbar bar here (EditorModal) - keep a
           // floating expand button in the editor's corner.
-          !inlineToolbar && (
+          !inlineToolbar && !page && (
             <button
               type="button"
               className="ne-expand-btn"

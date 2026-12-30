@@ -2,7 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import EditorModal from "./EditorModal";
 
-const base = { isOpen: true, onClose: vi.fn(), noun: "task", canSave: true, onSave: vi.fn() };
+const base = {
+  isOpen: true, onClose: vi.fn(), noun: "task", canSave: true, onSave: vi.fn(),
+  color: "#7c4dff", onColorChange: vi.fn(), notes: "", onNotesChange: vi.fn(),
+};
 
 describe("EditorModal", () => {
   it("has no Delete for something new", () => {
@@ -31,5 +34,21 @@ describe("EditorModal", () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(onDelete).toHaveBeenCalled());
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("opens the notes as a page of the same dialog, and Escape steps back", async () => {
+    const onClose = vi.fn();
+    render(
+      <EditorModal {...base} onClose={onClose} isEdit={false}>
+        <input aria-label="Name" />
+      </EditorModal>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Expand notes" }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Notes" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await screen.findByText("New task")).toBeInTheDocument();
   });
 });

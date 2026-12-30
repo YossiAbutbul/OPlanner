@@ -1,10 +1,10 @@
 import React from "react";
+import { WEEKDAYS } from "../../utility/dayCalendar";
 import type { CourseInfo } from "../../types/models";
 import { capitalizeWords } from "../../utility/dayCalendar";
 import { courseColor } from "../../utility/courseColor";
 import { CourseRing } from "./CoursesPanel";
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // Placeholder shown while a semester's tasks load (switching years or
 // semesters). It is built from the overview's own classes - stat cards,

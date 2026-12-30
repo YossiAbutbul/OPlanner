@@ -1,13 +1,18 @@
 import React, { useState, useEffect, useRef } from "react";
 import EditorModal from "./EditorModal";
+import Reveal from "./Reveal";
 import { useHomework } from "../context/HomeworkContext";
 import { useToast } from "../context/ToastContext";
-import DatePicker from "./DatePicker";
-import TimePicker from "./TimePicker";
-import NotesEditor from "./NotesEditor";
+import WhenFields from "./WhenFields";
 import CustomSelect from "./CustomSelect";
+import "../css/Lectures.css";
 import { celebrateTaskDone } from "../utility/celebrate";
 import { useCourseMeta } from "../hooks/useCourseMeta";
+import { isValidLinkUrl } from "../services/courseMeta";
+import { FINAL_TASK_ID } from "../services/homework";
+import { currentSlot, isAllDay } from "../utility/dayCalendar";
+import { isLecture, parseStoppedAt } from "../utility/lectures";
+import type { LectureFields } from "../types/models";
 
 interface HomeworkModalProps {
   isOpen: boolean;
@@ -24,9 +29,10 @@ interface HomeworkModalProps {
     startTime?: string,
     endTime?: string,
     notes?: string,
-    color?: string
+    color?: string,
+    lecture?: LectureFields
   ) => void;
-  editHomework?: {
+  editHomework?: LectureFields & {
     id: string;
     name: string;
     dueDate: string;
@@ -46,6 +52,8 @@ interface HomeworkModalProps {
     course?: string;
   } | null;
   prefilledDueDate?: string | null;
+  // Start a new entry as a lecture with this name.
+  prefilledLecture?: string | null;
   prefilledStartTime?: string | null;
   prefilledEndTime?: string | null;
   isLoading: boolean;
@@ -59,12 +67,9 @@ interface HomeworkModalProps {
 
 const REMINDERS_COURSE = "reminders";
 
-const DEFAULT_COLORS = [
-  "#7c4dff", "#5e35b1", "#3949ab", "#1e88e5", "#42a5f5", "#039be5",
-  "#00acc1", "#26a69a", "#43a047", "#66bb6a", "#9ccc65", "#c0ca33",
-  "#ffb300", "#fb8c00", "#f4511e", "#ef5350", "#e53935", "#d81b60",
-  "#ec407a", "#ab47bc", "#8d6e63", "#78909c", "#546e7a", "#37474f",
-];
+// Older tasks have no times at all, which also means all day. With only one of
+// the two, that one is still shown.
+const takesAllDay = (start?: string, end?: string): boolean => !start === !end && isAllDay(start, end);
 
 const HomeworkModal: React.FC<HomeworkModalProps> = ({
   isOpen,
@@ -73,6 +78,7 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
   editHomework,
   selectedCourseData,
   prefilledDueDate,
+  prefilledLecture,
   prefilledStartTime,
   prefilledEndTime,
   isLoading,
@@ -89,6 +95,9 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
   const [allDay, setAllDay] = useState(false);
   const [notes, setNotes] = useState("");
   const [color, setColor] = useState<string>("");
+  const [kind, setKind] = useState<"task" | "lecture">("task");
+  const [recordingUrl, setRecordingUrl] = useState("");
+  const [stoppedAt, setStoppedAt] = useState("");
   const { removeHomework } = useHomework();
   const toast = useToast();
 
@@ -118,41 +127,59 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
       setCourseChoice(editHomework.course || REMINDERS_COURSE);
       const initStart = editHomework.startTime || "";
       const initEnd = editHomework.endTime || "";
-      // Legacy entries (no times) are also treated as all-day to match calendar rendering.
-      const isAll =
-        (initStart === "00:00" && initEnd === "23:59") ||
-        (initStart === "07:00" && initEnd === "23:00") ||
-        (!initStart && !initEnd);
+      const isAll = takesAllDay(initStart, initEnd);
       setAllDay(isAll);
       setStartTime(isAll ? "07:00" : initStart);
       setEndTime(isAll ? "23:00" : initEnd);
       setNotes(editHomework.notes || "");
       setColor(editHomework.color || "");
+      setKind(isLecture(editHomework) ? "lecture" : "task");
+      setRecordingUrl(editHomework.recordingUrl || "");
+      setStoppedAt(editHomework.stoppedAt || "");
     } else {
-      const now = new Date();
-      const curStart = `${String(now.getHours()).padStart(2, "0")}:${now.getMinutes() < 30 ? "00" : "30"}`;
-      const total = parseInt(curStart.slice(0, 2)) * 60 + parseInt(curStart.slice(3));
-      const endTotal = total + 30;
-      const curEnd = `${String(Math.min(23, Math.floor(endTotal / 60))).padStart(2, "0")}:${String(endTotal % 60).padStart(2, "0")}`;
-      setName("");
+      const slot = currentSlot();
+      setName(prefilledLecture || "");
       setDueDate(prefilledDueDate || "");
       setStatus("PENDING");
       // Pre-select active course if provided, else fall back to reminders.
       setCourseChoice(selectedCourseData?.course || REMINDERS_COURSE);
-      setStartTime(prefilledStartTime || curStart);
-      setEndTime(prefilledEndTime || curEnd);
-      setAllDay(false);
+      // A recording has no hour of its own.
+      setStartTime(prefilledLecture ? "07:00" : prefilledStartTime || slot.start);
+      setEndTime(prefilledLecture ? "23:00" : prefilledEndTime || slot.end);
+      setAllDay(!!prefilledLecture);
       setNotes("");
       setColor("");
+      setKind(prefilledLecture ? "lecture" : "task");
+      setRecordingUrl("");
+      setStoppedAt("");
     }
-  }, [editHomework, prefilledDueDate, prefilledStartTime, prefilledEndTime, isOpen]);
+  }, [editHomework, prefilledDueDate, prefilledLecture, prefilledStartTime, prefilledEndTime, isOpen]);
+
+  // A lecture belongs to a course, and the final exam is never one.
+  const courseInUse = availableCourses !== undefined
+    ? courseChoice
+    : (editHomework ?? selectedCourseData)?.course ?? REMINDERS_COURSE;
+  const canBeLecture = courseInUse !== REMINDERS_COURSE && editHomework?.id !== FINAL_TASK_ID;
+  const lectureOn = canBeLecture && kind === "lecture";
+  const cleanUrl = recordingUrl.trim();
+  const cleanStop = parseStoppedAt(stoppedAt);
+  const urlError = lectureOn && !!cleanUrl && !isValidLinkUrl(cleanUrl);
+  const stopError = lectureOn && cleanStop === null;
 
   const handleSave = () => {
     const courseData = editHomework || selectedCourseData;
     if (!courseData) return;
     const { year, semester } = courseData;
     const course = availableCourses !== undefined ? courseChoice : (courseData.course ?? "");
-    if (!name.trim() || !dueDate) return;
+    if (!name.trim() || !dueDate || urlError || stopError) return;
+
+    const wasLecture = !!editHomework && isLecture(editHomework);
+    const nextStop = status === "COMPLETED" ? "" : cleanStop ?? "";
+    const lecture: LectureFields | undefined = lectureOn
+      ? { kind: "lecture", recordingUrl: cleanUrl, stoppedAt: nextStop }
+      : wasLecture
+        ? { kind: "task" }
+        : undefined;
 
     const nextStart = allDay ? "07:00" : (startTime || undefined);
     const nextEnd = allDay ? "23:00" : (endTime || undefined);
@@ -161,10 +188,7 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
     // animations for nothing, so just close.
     if (editHomework) {
       const e = editHomework;
-      const wasAllDay =
-        (e.startTime === "00:00" && e.endTime === "23:59") ||
-        (e.startTime === "07:00" && e.endTime === "23:00") ||
-        (!e.startTime && !e.endTime);
+      const wasAllDay = takesAllDay(e.startTime, e.endTime);
       const sameTimes = allDay
         ? wasAllDay
         : !wasAllDay && (e.startTime || undefined) === nextStart && (e.endTime || undefined) === nextEnd;
@@ -175,7 +199,9 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
         e.course === course &&
         sameTimes &&
         (e.notes || "") === notes &&
-        (e.color || "") === color
+        (e.color || "") === color &&
+        wasLecture === lectureOn &&
+        (!lectureOn || ((e.recordingUrl || "") === cleanUrl && (e.stoppedAt || "") === nextStop))
       ) {
         onClose();
         return;
@@ -199,11 +225,13 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
       year,
       semester,
       course,
-      editHomework?.ignoreOverdue ?? false, // preserve existing; new tasks can go overdue
+      // A lecture is never overdue. Otherwise preserve; new tasks can go overdue.
+      lectureOn || (wasLecture ? false : editHomework?.ignoreOverdue ?? false),
       nextStart,
       nextEnd,
       notes || undefined,
-      color || undefined
+      color || undefined,
+      lecture
     );
     setName("");
     setDueDate("");
@@ -225,6 +253,8 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Enter") {
+        // The notes page is open: Enter belongs to it, not to Save.
+        if (document.querySelector(".modal-notes-page")) return;
         const t = e.target as HTMLElement | null;
         if (t) {
           const tag = t.tagName;
@@ -246,7 +276,7 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
   }, [isOpen]);
 
   const canSave =
-    !!name.trim() && !!dueDate && !!(selectedCourseData || editHomework) && !isLoading;
+    !!name.trim() && !!dueDate && !urlError && !stopError && !!(selectedCourseData || editHomework) && !isLoading;
 
   // Resolve the task's course so the notes editor can offer its links via "@".
   const courseCtx = editHomework ?? selectedCourseData;
@@ -262,7 +292,7 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
     <EditorModal
       isOpen={isOpen}
       onClose={onClose}
-      noun="task"
+      noun={lectureOn ? "lecture" : "task"}
       isEdit={!!editHomework}
       itemName={name}
       canSave={canSave}
@@ -270,6 +300,11 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
       onSave={handleSave}
       onDelete={deleteTask}
       note={note}
+      color={color}
+      onColorChange={setColor}
+      notes={notes}
+      onNotesChange={setNotes}
+      noteLinks={courseMeta.links}
     >
       <label htmlFor="homework-name">Name</label>
       <input
@@ -277,114 +312,22 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
         type="text"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="Enter task name"
+        placeholder={lectureOn ? "Enter lecture name" : "Enter task name"}
         autoComplete="off"
         autoFocus
       />
-      <label>Date</label>
-      <DatePicker
-        value={dueDate || null}
-        onChange={(v) => setDueDate(v ?? "")}
-        block
-      >
-        {(open) => {
-          let display = "Select date";
-          if (dueDate) {
-            const [y, m, d] = dueDate.split("-");
-            display = `${d}/${m}/${y}`;
-          }
-          return (
-            <button
-              type="button"
-              className="hw-date-trigger"
-              onClick={open}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="4" width="18" height="18" rx="2" />
-                <path d="M16 2v4M8 2v4M3 10h18" />
-              </svg>
-              <span className={dueDate ? "" : "hw-date-trigger-empty"}>
-                {display}
-              </span>
-            </button>
-          );
-        }}
-      </DatePicker>
-      <div className="hw-time-row">
-        <div className="hw-time-col">
-          <TimePicker
-            label="Start with"
-            value={startTime}
-            onChange={(v) => {
-              setStartTime(v);
-              // Auto-set end = start + 30min if empty or <= start.
-              if (v && (!endTime || endTime <= v)) {
-                const [h, m] = v.split(":").map(Number);
-                const total = h * 60 + m + 30;
-                const eh = Math.min(23, Math.floor(total / 60));
-                const em = total % 60;
-                setEndTime(`${String(eh).padStart(2, "0")}:${String(em).padStart(2, "0")}`);
-              }
-            }}
-            placeholder="--:--"
-            step={15}
-            disabled={allDay}
-          />
-        </div>
-        <div className="hw-time-col">
-          <TimePicker
-            label="End with"
-            value={endTime}
-            onChange={setEndTime}
-            placeholder="--:--"
-            step={15}
-            showDurationFrom={startTime || undefined}
-            minTime={(() => {
-              if (!startTime) return undefined;
-              const [h, m] = startTime.split(":").map(Number);
-              const total = h * 60 + m + 14; // end > start+14 → end ≥ start+15
-              const eh = Math.min(23, Math.floor(total / 60));
-              const em = total % 60;
-              return `${String(eh).padStart(2, "0")}:${String(em).padStart(2, "0")}`;
-            })()}
-            disabled={allDay}
-          />
-        </div>
-      </div>
-      <label className="tb-allday">
-        <input
-          type="checkbox"
-          checked={allDay}
-          onChange={(e) => {
-            const on = e.target.checked;
-            setAllDay(on);
-            if (on) {
-              setStartTime("07:00");
-              setEndTime("23:00");
-            } else {
-              const now = new Date();
-              const cs = `${String(now.getHours()).padStart(2, "0")}:${now.getMinutes() < 30 ? "00" : "30"}`;
-              const total = parseInt(cs.slice(0, 2)) * 60 + parseInt(cs.slice(3)) + 30;
-              const ce = `${String(Math.min(23, Math.floor(total / 60))).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-              setStartTime(cs);
-              setEndTime(ce);
-            }
-          }}
-        />
-        <span>All day</span>
-      </label>
+      <WhenFields
+        date={dueDate}
+        onDateChange={setDueDate}
+        allDay={allDay}
+        onAllDayChange={setAllDay}
+        startTime={startTime}
+        onStartTimeChange={setStartTime}
+        endTime={endTime}
+        onEndTimeChange={setEndTime}
+      />
       {availableCourses !== undefined && (
-        <>
+        <div className="modal-field">
           <label htmlFor="hw-course">Course</label>
           <CustomSelect
             id="hw-course"
@@ -395,33 +338,66 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
               ...availableCourses.map((c) => ({ value: c, label: c })),
             ]}
           />
-        </>
+        </div>
       )}
-      <label htmlFor="status">Status</label>
-      <CustomSelect
-        id="status"
-        value={status}
-        onChange={setStatus}
-        options={[
-          { value: "PENDING", label: "Pending" },
-          { value: "COMPLETED", label: "Completed" },
-        ]}
-      />
-      <label>Color</label>
-      <div className="tb-color-row">
-        {DEFAULT_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className={`tb-color-swatch ${c === color ? "tb-color-swatch-active" : ""}`}
-            style={{ background: c }}
-            aria-label={`Color ${c}`}
-            onClick={() => setColor(c)}
+      {canBeLecture && (
+        <div className="modal-field">
+          <label htmlFor="hw-kind">Type</label>
+          <CustomSelect
+            id="hw-kind"
+            value={kind}
+            onChange={(v) => setKind(v === "lecture" ? "lecture" : "task")}
+            options={[
+              { value: "task", label: "Task" },
+              { value: "lecture", label: "Lecture" },
+            ]}
           />
-        ))}
+        </div>
+      )}
+      {/* Alone, Status fills the row. */}
+      <div className="modal-pair">
+        <div>
+          <label htmlFor="status">Status</label>
+          <CustomSelect
+            id="status"
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: "PENDING", label: lectureOn ? "Not watched" : "Pending" },
+              { value: "COMPLETED", label: lectureOn ? "Watched" : "Completed" },
+            ]}
+          />
+        </div>
+        <Reveal sideways show={lectureOn && status !== "COMPLETED"}>
+          <label htmlFor="hw-stopped">Stopped at</label>
+          <input
+            id="hw-stopped"
+            type="text"
+            value={stoppedAt}
+            maxLength={9}
+            placeholder="42:10"
+            autoComplete="off"
+            onChange={(e) => setStoppedAt(e.target.value)}
+          />
+          {stopError && <p className="lec-error" role="alert">Use minutes and seconds, like 42:10</p>}
+        </Reveal>
       </div>
-      <label>Notes</label>
-      <NotesEditor value={notes} onChange={setNotes} placeholder="Optional" links={courseMeta.links} onSave={() => handleSaveRef.current()} />
+      <Reveal show={lectureOn}>
+        <div className="modal-field">
+          <label htmlFor="hw-recording">Recording link</label>
+          <input
+            id="hw-recording"
+            type="text"
+            inputMode="url"
+            value={recordingUrl}
+            maxLength={2000}
+            placeholder="https://…"
+            autoComplete="off"
+            onChange={(e) => setRecordingUrl(e.target.value)}
+          />
+          {urlError && <p className="lec-error" role="alert">Must be a valid http(s) link</p>}
+        </div>
+      </Reveal>
     </EditorModal>
   );
 };

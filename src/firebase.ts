@@ -45,5 +45,3 @@ export const requireUid = (): string => {
   if (!uid) throw new Error("Not authenticated");
   return uid;
 };
-
-export default app;

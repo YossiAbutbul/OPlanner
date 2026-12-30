@@ -9,11 +9,13 @@ import {
   FINAL_TASK_ID,
   saveCourseFinalDate,
   saveTask,
+  saveTasks,
   type FinalDateDetail,
 } from "../services/homework";
 import { isOverdue, timeLeft } from "../utility/dayCalendar";
 import { useToast } from "./ToastContext";
-import type { HomeworkEntry, Notification } from "../types/models";
+import { isLecture } from "../utility/lectures";
+import type { HomeworkEntry, LectureFields, Notification } from "../types/models";
 
 // Re-export so existing imports keep working.
 export type { HomeworkEntry } from "../types/models";
@@ -37,8 +39,12 @@ interface HomeworkContextProps {
     endTime?: string,
     notes?: string,
     color?: string,
-    study?: boolean
+    study?: boolean,
+    // Omit to keep whatever the task already has.
+    lecture?: LectureFields
   ) => Promise<void>;
+  /** Add or update several tasks of one course at once, optimistically. */
+  saveMany: (tasks: HomeworkEntry[]) => void;
   removeHomework: (
     id: string,
     year: number,
@@ -90,6 +96,10 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   // back, and shows an error toast.
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const seqRef = useRef(0);
+
+  // The latest edits, for callbacks that shouldn't change with each one.
+  const editsRef = useRef(edits);
+  useEffect(() => { editsRef.current = edits; }, [edits]);
 
   const recordEdit = useCallback((key: string, entry: HomeworkEntry | null) => {
     const seq = ++seqRef.current;
@@ -237,6 +247,8 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14);
     const cutoffStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, "0")}-${String(cutoff.getDate()).padStart(2, "0")}`;
     const upcoming = homework
+      // Nothing is due when a lecture is given.
+      .filter((entry) => !isLecture(entry))
       .filter((entry) => entry.dueDate >= todayStr && entry.dueDate <= cutoffStr)
       // Past-due tasks are reported as overdue above, not upcoming.
       .filter((entry) => !isOverdue(entry.dueDate, entry.endTime ?? entry.startTime, now))
@@ -289,7 +301,8 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     endTime?: string,
     notes?: string,
     color?: string,
-    study?: boolean
+    study?: boolean,
+    lecture?: LectureFields
   ) => {
     let uid: string;
     try {
@@ -312,6 +325,23 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const previous = id ? homework.find(isSame) : undefined;
     // Once a planned study session, always one (edits don't pass the flag).
     if (study || previous?.study) task.study = true;
+    // Same for a lecture's own fields. The task may belong to a course that
+    // isn't the open one, so look past `homework` for it.
+    if (id) {
+      const at = prevLocation ?? previous ?? { year, semester, course };
+      let known: HomeworkEntry | null | undefined =
+        previous ?? editsRef.current[editKey({ id, year: at.year, course: at.course })]?.entry;
+      if (!known) {
+        try {
+          const cached = lsCache.read<HomeworkEntry[]>(cacheKey(at.year, at.semester, at.course));
+          if (Array.isArray(cached)) known = cached.find((h) => h.id === id);
+        } catch { /* signed out */ }
+      }
+      if (known?.kind !== undefined) task.kind = known.kind;
+      if (known?.recordingUrl !== undefined) task.recordingUrl = known.recordingUrl;
+      if (known?.stoppedAt !== undefined) task.stoppedAt = known.stoppedAt;
+    }
+    if (lecture) Object.assign(task, lecture);
     const prevLoc: { year: number; semester: string; course: string } | undefined =
       id ? prevLocation ?? previous : undefined;
     const moved =
@@ -373,6 +403,46 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     })();
   }, [homework, recordEdit, dropEdit, patchCache, failToast, announceFinalDate]);
 
+  const saveMany = useCallback((tasks: HomeworkEntry[]) => {
+    if (!tasks.length) return;
+    let uid: string;
+    try {
+      uid = requireUid();
+    } catch (error) {
+      console.error("Error saving tasks:", error);
+      return;
+    }
+    const same = (a: HomeworkEntry, b: HomeworkEntry) =>
+      a.id === b.id && a.course === b.course && a.year === b.year;
+    const before = tasks.map((t) => homework.find((h) => same(h, t)));
+    const seqs = tasks.map((t) => recordEdit(editKey(t), t));
+    const show = (t: HomeworkEntry, next: HomeworkEntry | null) =>
+      patchCache(t.id, next, [{ year: t.year, semester: t.semester, course: t.course }]);
+
+    setHomework((prev) => [
+      ...prev.map((h) => tasks.find((t) => same(h, t)) ?? h),
+      ...tasks.filter((t) => !prev.some((h) => same(h, t))),
+    ]);
+    tasks.forEach((t) => show(t, t));
+
+    saveTasks(uid, tasks).catch((error) => {
+      console.error("Error saving tasks:", error);
+      tasks.forEach((t, i) => {
+        dropEdit(editKey(t), seqs[i]);
+        show(t, before[i] ?? null);
+      });
+      setHomework((prev) =>
+        prev.flatMap((h) => {
+          const i = tasks.findIndex((t) => same(h, t));
+          if (i < 0) return [h];
+          const old = before[i];
+          return old ? [old] : [];
+        })
+      );
+      failToast(tasks.length === 1 ? `“${tasks[0].name}”` : `${tasks.length} lectures`);
+    });
+  }, [homework, recordEdit, dropEdit, patchCache, failToast]);
+
   const removeHomework = useCallback(async (
     id: string,
     year: number,
@@ -412,8 +482,8 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [homework, recordEdit, dropEdit, patchCache, toast, announceFinalDate]);
 
   const value = useMemo<HomeworkContextProps>(
-    () => ({ homework, notifications, fetchHomework, getCourseTasks, addHomework, removeHomework, applyEdits }),
-    [homework, notifications, fetchHomework, getCourseTasks, addHomework, removeHomework, applyEdits]
+    () => ({ homework, notifications, fetchHomework, getCourseTasks, addHomework, saveMany, removeHomework, applyEdits }),
+    [homework, notifications, fetchHomework, getCourseTasks, addHomework, saveMany, removeHomework, applyEdits]
   );
 
   return <HomeworkContext.Provider value={value}>{children}</HomeworkContext.Provider>;

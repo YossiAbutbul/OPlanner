@@ -8,6 +8,7 @@ import './css/Toast.css';
 import './css/InstallHelpModal.css';
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { watchKeyboard } from "./utility/keyboard";
 import App from "./App";
 import NotFound from "./components/NotFound";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -53,6 +54,8 @@ window.addEventListener("focus", markIdle);
 window.addEventListener("blur", markIdle);
 document.addEventListener("visibilitychange", markIdle);
 markIdle();
+
+watchKeyboard();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

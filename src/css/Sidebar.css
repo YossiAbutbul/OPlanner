@@ -31,20 +31,6 @@ button:focus:not(:focus-visible) { outline: none; }
   display: none;
 }
 
-.sidebar.collapsed .year-list {
-  padding: 0 0.4rem 0.5rem;
-}
-
-.sidebar.collapsed .year-header {
-  padding: 0.7rem 0.4rem;
-  justify-content: center;
-}
-
-.sidebar.collapsed .toggle-icon,
-.sidebar.collapsed .semester-list {
-  display: none;
-}
-
 /* Icon rail: same geometry as the card, so the avatar never moves while
    the sidebar animates; only the card chrome and the text fade away. */
 .sidebar.collapsed .sidebar-footer {
@@ -116,72 +102,6 @@ button:focus:not(:focus-visible) { outline: none; }
   overflow: hidden;
 }
 
-.collapse-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0.45rem;
-  border-radius: var(--radius-md);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out),
-    transform var(--dur-press) var(--ease-out);
-}
-
-.collapse-btn:active {
-  transform: scale(0.94);
-}
-
-.collapse-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
-}
-
-/* Primary action: Add year */
-.primary-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0.4rem 1rem 1.1rem;
-  min-height: 44px;
-  padding: 0.7rem 1rem;
-  background: var(--accent);
-  color: #000;
-  border: none;
-  border-radius: var(--radius-button);
-  cursor: pointer;
-  font-size: var(--text-base);
-  font-weight: 700;
-  letter-spacing: var(--tracking-body);
-  transition:
-    transform var(--dur-press) var(--ease-out),
-    background-color var(--dur-1) var(--ease-out);
-}
-
-.primary-btn:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-
-.primary-btn:active:not(:disabled) {
-  transform: scale(var(--press-scale));
-  background: var(--color-accent-active);
-}
-
-.primary-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.primary-btn .bx {
-  font-size: 1.1rem;
-}
-
 /* Open courses list */
 /* ===== Standalone nav (Focus) ג€” sits above the footer, matches list items ===== */
 .sidebar-nav {
@@ -238,24 +158,6 @@ button:focus:not(:focus-visible) { outline: none; }
   overflow-x: hidden;
   padding: 0.5rem 0.5rem 0.5rem;
   scrollbar-width: none;
-}
-
-.open-list-add {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0.2rem;
-  border-radius: var(--radius-xs);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-
-.open-list-add:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
 }
 
 
@@ -437,53 +339,6 @@ button:focus:not(:focus-visible) { outline: none; }
   font-weight: 600;
 }
 
-.open-item-meta {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.open-item-close {
-  position: absolute;
-  right: 0.4rem;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 22px;
-  height: 22px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-  opacity: 0.7;
-  transition: opacity var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-
-.open-item:hover .open-item-close {
-  opacity: 1;
-}
-
-.open-item-close {
-  font-size: 18px;
-  line-height: 1;
-  font-weight: 500;
-}
-
-.open-item-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text);
-}
-
-.open-item-menu-wrap {
-  position: absolute;
-  right: 0.4rem;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
 .open-item-menu-btn {
   position: absolute;
   right: 0.4rem;
@@ -644,184 +499,6 @@ button:focus:not(:focus-visible) { outline: none; }
 
 .sidebar.collapsed .open-item:hover .open-item-icon {
   filter: brightness(1.25);
-}
-
-
-
-/* Old year list (unused, kept for safety) */
-.year-list {
-  list-style: none;
-  padding: 0 0.5rem 0.5rem;
-  margin: 0;
-  width: 100%;
-  flex: 1 1 auto;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: none;
-  box-sizing: border-box;
-}
-
-.year-list::-webkit-scrollbar {
-  width: 0;
-  display: none;
-}
-
-.year-item {
-  margin-bottom: 0.25rem;
-  overflow: hidden;
-}
-
-.year-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.7rem 0.85rem;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: none;
-  color: var(--text-muted);
-  background: transparent;
-  transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
-}
-
-.year-header:hover {
-  color: var(--text);
-  background: var(--bg-hover);
-}
-
-.toggle-icon {
-  font-size: 1rem;
-  color: inherit;
-}
-
-/* Semester collapse */
-.semester-list {
-  list-style: none;
-  padding: 0;
-  margin: 0.15rem 0 0.35rem;
-  overflow: hidden;
-  max-height: 0;
-  opacity: 0;
-  transition: max-height var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out);
-}
-
-.year-item.expanded .semester-list {
-  max-height: 2000px;
-  opacity: 1;
-}
-
-.semester-item {
-  padding: 0;
-  margin: 0;
-  background: transparent;
-}
-
-.semester-item.expanded .course-list {
-  max-height: 2000px;
-  opacity: 1;
-}
-
-.semester-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem 0.85rem 0.5rem 1.4rem;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-  font-weight: 500;
-  font-size: 0.92rem;
-  color: var(--text-muted);
-  transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
-}
-
-.semester-header:hover {
-  color: var(--text);
-  background: var(--bg-hover);
-}
-
-.add-course-icon {
-  font-size: 1.05rem;
-  color: var(--text-muted);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-
-.semester-header:hover .add-course-icon {
-  opacity: 1;
-}
-
-.add-course-icon:hover {
-  color: var(--accent);
-}
-
-/* Course list */
-.course-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  overflow: hidden;
-  max-height: 0;
-  opacity: 0;
-  transition: max-height var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out);
-}
-
-.course-item {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem 0.85rem 0.5rem 1.9rem;
-  border-radius: var(--radius-xs);
-  color: var(--text-muted);
-  background: transparent;
-  cursor: pointer;
-  transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
-  font-size: 0.95rem;
-}
-
-.course-item:hover {
-  color: var(--text);
-  background: var(--bg-hover);
-}
-
-.course-item.selected {
-  color: var(--text);
-  background: var(--bg-row);
-  font-weight: 600;
-}
-
-.course-item.selected::before {
-  content: "";
-  position: absolute;
-  left: 0.6rem;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 60%;
-  background: var(--accent);
-  border-radius: 2px;
-}
-
-.context-menu-icon {
-  color: var(--text-muted);
-  opacity: 0;
-  font-size: 1.05rem;
-  padding: 0.15rem;
-  border-radius: var(--radius-xs);
-  transition: opacity var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
-}
-
-.course-item:hover .context-menu-icon {
-  opacity: 1;
-}
-
-.context-menu-icon:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text);
 }
 
 /* Footer profile bar */
@@ -1124,11 +801,6 @@ button:focus:not(:focus-visible) { outline: none; }
   cursor: not-allowed;
 }
 
-.settings-menu button .bx {
-  font-size: 1.05rem;
-  color: var(--text-muted);
-}
-
 .settings-menu button.danger,
 .settings-menu button.danger > svg {
   color: #ff6b6b;
@@ -1136,10 +808,6 @@ button:focus:not(:focus-visible) { outline: none; }
 
 .settings-menu button.danger:hover {
   background: rgba(255, 107, 107, 0.12);
-}
-
-.settings-menu button.danger:hover .bx {
-  color: #ff6b6b;
 }
 
 /* Appearance: Light / Dark segmented control with a sliding thumb. */
@@ -1209,94 +877,6 @@ button:focus:not(:focus-visible) { outline: none; }
   margin: 0.2rem 0.5rem;
 }
 
-/* Loading indicator under brand */
-.sidebar-loading {
-  display: flex;
-  justify-content: center;
-  padding: 0.4rem 0;
-  color: var(--text-muted);
-  font-size: 1.2rem;
-}
-
-/* Context menus */
-.context-menu {
-  position: fixed;
-  background: var(--menu-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 0.3rem;
-  box-shadow: var(--menu-shadow);
-  z-index: 100;
-  min-width: 140px;
-}
-
-.context-menu button {
-  display: block;
-  width: 100%;
-  padding: 0.5rem 0.75rem;
-  background: transparent;
-  border: none;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  border-radius: var(--radius-xs);
-  font-size: 0.85rem;
-  transition: background-color var(--dur-1) var(--ease-out);
-}
-
-.context-menu button:hover {
-  background: var(--bg-hover);
-}
-
-/* Modal Overlay */
-.context-menu {
-  position: absolute;
-  background-color: #1e1e1e;
-  border: 1px solid #333;
-  border-radius: var(--radius-md);
-  box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.3);
-  z-index: var(--z-popover);
-  padding: 0;
-  width: 150px;
-}
-
-.context-menu button {
-  display: block;
-  width: 100%;
-  padding: 10px 15px;
-  background-color: transparent;
-  color: #fff;
-  text-align: left;
-  border: none;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
-}
-
-.context-menu button:hover {
-  background-color: #292929;
-  color: #fff;
-}
-
-.context-menu button:focus {
-  outline: none;
-}
-
-.context-menu-icon {
-  font-size: 1.2rem;
-  color: #efefef;
-  cursor: pointer;
-  margin-left: 10px;
-  transition: color var(--dur-2) var(--ease-out);
-  opacity: 0;
-}
-.course-item:hover .context-menu-icon {
-  opacity: 1;
-}
-.context-menu-icon:hover {
-  color: #fff;
-}
-
 /* Sidebar: hide scrollbars but keep scroll behavior */
 .sidebar *,
 .sidebar {
@@ -1308,25 +888,6 @@ button:focus:not(:focus-visible) { outline: none; }
   width: 0;
   height: 0;
   display: none;
-}
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.loading-spinner {
-  border: 4px solid rgba(255, 255, 255, 0.3);
-  border-top: 4px solid #fff;
-  border-radius: 50%;
-  width: 15px;
-  height: 15px;
-  animation: spin 1s linear infinite;
 }
 
 @keyframes spin {

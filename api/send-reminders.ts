@@ -9,11 +9,9 @@
 //   FIREBASE_SERVICE_ACCOUNT  service account JSON (one line)
 //   VITE_VAPID_PUBLIC_KEY     same key the client subscribes with
 //   VAPID_PRIVATE_KEY, VAPID_SUBJECT, CRON_SECRET
-import { createHash, timingSafeEqual } from "node:crypto";
-import { cert, getApps, initializeApp } from "firebase-admin/app";
+import { createHash } from "node:crypto";
 import {
   FieldPath,
-  getFirestore,
   Timestamp,
   type DocumentReference,
   type QueryDocumentSnapshot,
@@ -29,7 +27,8 @@ import {
   type Reminder,
   type TaskInput,
 } from "../server/reminders.js";
-import { serviceAccount } from "../server/serviceAccount.js";
+import { db, isCronRequest } from "../server/firebaseAdmin.js";
+import { isLectureDoc } from "../server/lectures.js";
 
 const DEFAULT_LEAD_MINUTES = 15;
 const SENT_TTL_MS = 30 * 86400000;
@@ -44,21 +43,6 @@ const MAX_SUBS_PER_USER = 10;
 // Same idea for due tasks: a hard read ceiling, and per-user list length.
 const MAX_TASKS = 5000;
 const MAX_TASKS_PER_USER = 200;
-
-const db = () => {
-  if (getApps().length === 0) {
-    initializeApp({ credential: cert(serviceAccount()) });
-  }
-  return getFirestore();
-};
-
-const authorized = (request: Request): boolean => {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const got = Buffer.from(request.headers.get("authorization") ?? "");
-  const want = Buffer.from(`Bearer ${secret}`);
-  return got.length === want.length && timingSafeEqual(got, want);
-};
 
 // users/{uid}/... → uid
 const uidOf = (ref: DocumentReference): string | null => {
@@ -133,6 +117,8 @@ const loadDue = async (now: Date): Promise<DueData> => {
     const uid = uidOf(d.ref);
     const data = d.data();
     if (!uid || typeof data.name !== "string" || typeof data.dueDate !== "string") continue;
+    // A recording is watched whenever it suits: nothing to remind about.
+    if (isLectureDoc(d.id, data.kind)) continue;
     if ((tasksByUid.get(uid)?.length ?? 0) >= MAX_TASKS_PER_USER) continue;
     pushToMap(tasksByUid, uid, {
       id: d.id,
@@ -217,7 +203,7 @@ const subOwner = (ref: DocumentReference): string | null => {
 const pastUser = (uid: string) => `users/${uid}//`;
 
 export async function GET(request: Request): Promise<Response> {
-  if (!authorized(request)) return new Response("Unauthorized", { status: 401 });
+  if (!isCronRequest(request)) return new Response("Unauthorized", { status: 401 });
 
   const now = new Date();
   let due: DueData | null = null;

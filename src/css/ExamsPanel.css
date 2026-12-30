@@ -290,77 +290,6 @@
   color: var(--label-2);
 }
 
-.ep-hint {
-  margin: 0;
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-caption);
-  color: var(--label-3);
-}
-
-.ep-section-head-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.ep-head-add {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  min-height: 32px;
-  padding: 0.3rem 0.8rem;
-  background: var(--color-accent);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-button-sm);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  font-weight: 650;
-  color: #fff;
-  cursor: pointer;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    border-color var(--dur-1) var(--ease-out),
-    transform var(--dur-press) var(--ease-out);
-}
-
-.ep-head-add:hover:not(:disabled) {
-  background: var(--color-accent-hover);
-}
-
-.ep-head-add:active:not(:disabled) {
-  transform: scale(var(--press-scale));
-}
-
-.ep-head-add:disabled {
-  background: var(--fill-3);
-  border-color: transparent;
-  color: var(--label-4);
-  cursor: default;
-}
-
-/* Secondary action (add column) - outlined rather than filled so the
-   primary "Exam" button stays the obvious default. */
-.ep-head-add-secondary {
-  background: var(--surface);
-  color: var(--accent-text);
-  border-color: var(--accent-tint-strong);
-}
-
-.ep-head-add-secondary:hover:not(:disabled) {
-  background: var(--accent-tint);
-}
-
-.ep-empty {
-  padding: 1.1rem;
-  font-size: var(--text-sm);
-  color: var(--label-3);
-  text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--radius-lg);
-}
-
 /* Positioned wrapper for the Notion-style edge handles. Padding leaves room
    for the top (+column) and left (+row) handles. */
 .ep-grid {
@@ -611,12 +540,6 @@
   padding-left: 0.6rem;
   padding-right: 0.6rem;
   max-width: 100%;
-}
-
-.ep-row-label {
-  font-size: 0.88rem;
-  font-weight: 600;
-  flex: 1 1 auto;
 }
 
 /* Exam name - a text button that opens the edit modal (name + link). */
@@ -929,9 +852,6 @@
 @media (hover: none) {
   .ep-icon-btn {
     opacity: 0.7;
-  }
-  .ep-edge-add {
-    opacity: 1;
   }
 }
 

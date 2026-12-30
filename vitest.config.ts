@@ -11,6 +11,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    // Node 26 has its own localStorage, undefined without a file to keep it
+    // in, and it hides jsdom's. Turn it off so tests get the browser one.
+    execArgv: ["--no-experimental-webstorage"],
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}", "server/**/*.test.ts"],
     coverage: {

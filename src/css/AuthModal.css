@@ -2,33 +2,6 @@
    Panel #15171c, light text, green var(--color-accent) actions, same recipe as the
    landing chips/cards. */
 
-.auth-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(5, 6, 8, 0.7);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  z-index: var(--z-modal-overlay);
-}
-
-.auth-modal {
-  position: relative;
-  width: 90%;
-  max-width: 400px;
-  background: #15171c;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-xl);
-  padding: 1.5rem 1.5rem 1.4rem;
-  color: #e7e9ee;
-  box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.55),
-    0 0 70px rgba(29, 185, 84, 0.1);
-}
-
 /* ---------- tabs with sliding pill ---------- */
 
 .auth-tabs {
@@ -73,22 +46,6 @@
 
 /* ---------- heading ---------- */
 
-.auth-title {
-  margin: 0 0 0.2rem;
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #fff;
-  text-align: center;
-  letter-spacing: -0.01em;
-}
-
-.auth-subtitle {
-  margin: 0 0 1.1rem;
-  font-size: 0.85rem;
-  color: #8a93a0;
-  text-align: center;
-}
-
 /* ---------- google ---------- */
 
 .auth-google {
@@ -119,25 +76,6 @@
 .auth-google:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0.95rem 0;
-  color: #6b7280;
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.09);
 }
 
 /* ---------- form ---------- */
@@ -325,36 +263,6 @@
   to {
     transform: rotate(360deg);
   }
-}
-
-.auth-cancel {
-  margin-top: 0.55rem;
-  width: 100%;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #9aa1ab;
-  min-height: 40px;
-  padding: 0.55rem 1rem;
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    border-color var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out);
-}
-
-.auth-cancel:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.25);
-  color: #e7e9ee;
-}
-
-.auth-cancel:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .auth-back {

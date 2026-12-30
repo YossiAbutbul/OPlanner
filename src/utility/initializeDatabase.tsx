@@ -83,20 +83,6 @@ export const hasNoYearsOnServer = async (): Promise<boolean> => {
   return snap.empty;
 };
 
-export const initializeYearIfEmpty = async (): Promise<void> => {
-  try {
-    const base = userBase();
-    const yearsCollection = collection(db, `${base}/years`);
-    const snapshot = await getDocs(yearsCollection);
-
-    if (snapshot.empty) {
-      await initializeYear(new Date().getFullYear());
-    }
-  } catch (error) {
-    console.error("Error initializing year if empty:", error);
-  }
-};
-
 export const getAllYearsAndSemesters = async (): Promise<
   Array<{
     year: number;

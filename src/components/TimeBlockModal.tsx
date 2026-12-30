@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from "react";
 import EditorModal from "./EditorModal";
-import DatePicker from "./DatePicker";
-import TimePicker from "./TimePicker";
-import NotesEditor from "./NotesEditor";
+import WhenFields from "./WhenFields";
 import { TimeBlock } from "../context/TimeBlockContext";
-import { blockCourseName } from "../utility/dayCalendar";
+import { blockCourseName, currentSlot, isAllDay } from "../utility/dayCalendar";
 
 interface Props {
   isOpen: boolean;
@@ -21,13 +19,6 @@ interface Props {
 const NO_COURSE = "__none__";
 
 const DEFAULT_BLOCK_COLOR = "#7c4dff";
-
-const DEFAULT_COLORS = [
-  "#7c4dff", "#5e35b1", "#3949ab", "#1e88e5", "#42a5f5", "#039be5",
-  "#00acc1", "#26a69a", "#43a047", "#66bb6a", "#9ccc65", "#c0ca33",
-  "#ffb300", "#fb8c00", "#f4511e", "#ef5350", "#e53935", "#d81b60",
-  "#ec407a", "#ab47bc", "#8d6e63", "#78909c", "#546e7a", "#37474f",
-];
 
 const TimeBlockModal: React.FC<Props> = ({
   isOpen,
@@ -49,23 +40,16 @@ const TimeBlockModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    // Default to current hour floor / +30 min when no initial time provided.
-    const now = new Date();
-    const curStart = `${String(now.getHours()).padStart(2, "0")}:${now.getMinutes() < 30 ? "00" : "30"}`;
-    const total = parseInt(curStart.slice(0, 2)) * 60 + parseInt(curStart.slice(3));
-    const endTotal = total + 30;
-    const curEnd = `${String(Math.min(23, Math.floor(endTotal / 60))).padStart(2, "0")}:${String(endTotal % 60).padStart(2, "0")}`;
+    const slot = currentSlot();
 
     setTitle(initial?.title ?? "");
     setDate(initial?.date ?? "");
-    const initStart = initial?.startTime ?? curStart;
-    const initEnd = initial?.endTime ?? curEnd;
-    const isAll =
-      (initStart === "00:00" && initEnd === "23:59") ||
-      (initStart === "07:00" && initEnd === "23:00");
+    const initStart = initial?.startTime ?? slot.start;
+    const initEnd = initial?.endTime ?? slot.end;
+    const isAll = isAllDay(initStart, initEnd);
     setAllDay(isAll);
-    setStartTime(isAll ? curStart : initStart);
-    setEndTime(isAll ? curEnd : initEnd);
+    setStartTime(isAll ? slot.start : initStart);
+    setEndTime(isAll ? slot.end : initEnd);
     setColor(initial?.color ?? DEFAULT_BLOCK_COLOR);
     setNotes(initial?.notes ?? "");
     setCourseChoice(blockCourseName(initial?.courseId) ?? defaultCourse ?? NO_COURSE);
@@ -106,6 +90,10 @@ const TimeBlockModal: React.FC<Props> = ({
       canSave={canSave}
       onSave={() => void handleSave()}
       onDelete={id && onDelete ? () => onDelete(id) : undefined}
+      color={color}
+      onColorChange={setColor}
+      notes={notes}
+      onNotesChange={setNotes}
     >
       <label htmlFor="tb-title">Title</label>
       <input
@@ -117,23 +105,18 @@ const TimeBlockModal: React.FC<Props> = ({
         autoFocus
         autoComplete="off"
       />
-      <label>Date</label>
-      <DatePicker value={date || null} onChange={(v) => setDate(v ?? "")} block>
-        {(open) => {
-          let display = "Select date";
-          if (date) {
-            const [y, m, d] = date.split("-");
-            display = `${d}/${m}/${y}`;
-          }
-          return (
-            <button type="button" className="hw-date-trigger" onClick={open}>
-              <span className={date ? "" : "hw-date-trigger-empty"}>{display}</span>
-            </button>
-          );
-        }}
-      </DatePicker>
+      <WhenFields
+        date={date}
+        onDateChange={setDate}
+        allDay={allDay}
+        onAllDayChange={setAllDay}
+        startTime={startTime}
+        onStartTimeChange={setStartTime}
+        endTime={endTime}
+        onEndTimeChange={setEndTime}
+      />
       {availableCourses !== undefined && (
-        <>
+        <div className="modal-field">
           <label htmlFor="tb-course">Course</label>
           <select
             id="tb-course"
@@ -145,83 +128,8 @@ const TimeBlockModal: React.FC<Props> = ({
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-        </>
+        </div>
       )}
-      <div className="hw-time-row">
-        <div className="hw-time-col">
-          <TimePicker
-            label="Start with"
-            value={startTime}
-            onChange={(v) => {
-              setStartTime(v);
-              if (v && (!endTime || endTime <= v)) {
-                const [h, m] = v.split(":").map(Number);
-                const total = h * 60 + m + 30;
-                const eh = Math.min(23, Math.floor(total / 60));
-                const em = total % 60;
-                setEndTime(`${String(eh).padStart(2, "0")}:${String(em).padStart(2, "0")}`);
-              }
-            }}
-            step={15}
-            disabled={allDay}
-          />
-        </div>
-        <div className="hw-time-col">
-          <TimePicker
-            label="End with"
-            value={endTime}
-            onChange={setEndTime}
-            disabled={allDay}
-            step={15}
-            showDurationFrom={startTime || undefined}
-            minTime={(() => {
-              if (!startTime) return undefined;
-              const [h, m] = startTime.split(":").map(Number);
-              const total = h * 60 + m + 14;
-              const eh = Math.min(23, Math.floor(total / 60));
-              const em = total % 60;
-              return `${String(eh).padStart(2, "0")}:${String(em).padStart(2, "0")}`;
-            })()}
-          />
-        </div>
-      </div>
-      <label className="tb-allday">
-        <input
-          type="checkbox"
-          checked={allDay}
-          onChange={(e) => {
-            const on = e.target.checked;
-            setAllDay(on);
-            if (on) {
-              setStartTime("07:00");
-              setEndTime("23:00");
-            } else {
-              const now = new Date();
-              const cs = `${String(now.getHours()).padStart(2, "0")}:${now.getMinutes() < 30 ? "00" : "30"}`;
-              const total = parseInt(cs.slice(0, 2)) * 60 + parseInt(cs.slice(3)) + 30;
-              const ce = `${String(Math.min(23, Math.floor(total / 60))).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-              setStartTime(cs);
-              setEndTime(ce);
-            }
-          }}
-        />
-        <span>All day</span>
-      </label>
-      <label>Color</label>
-      <div className="tb-color-row">
-        {DEFAULT_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className={`tb-color-swatch ${c === color ? "tb-color-swatch-active" : ""}`}
-            style={{ background: c }}
-            aria-label={`Color ${c}`}
-            onClick={() => setColor(c)}
-          />
-        ))}
-      </div>
-      <label>Notes</label>
-      <NotesEditor value={notes} onChange={setNotes} placeholder="Optional" />
     </EditorModal>
   );
 };

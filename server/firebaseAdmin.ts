@@ -1,5 +1,5 @@
-// Firebase Admin setup and sign-in checks shared by the agent and waitlist
-// functions (api/agent.ts, api/waitlist.ts).
+// Firebase Admin setup and request checks shared by the functions in api/.
+import { timingSafeEqual } from "node:crypto";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
@@ -19,6 +19,15 @@ export const db = () => {
 
 export const json = (status: number, body: unknown, headers?: Record<string, string>) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
+
+// `Authorization: Bearer $CRON_SECRET`, for the jobs no user calls.
+export const isCronRequest = (request: Request): boolean => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const got = Buffer.from(request.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${secret}`);
+  return got.length === want.length && timingSafeEqual(got, want);
+};
 
 // Verified token and whether its account may use the agent, or the error
 // response to send.

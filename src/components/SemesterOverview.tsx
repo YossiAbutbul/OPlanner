@@ -16,7 +16,8 @@ import FinalsCountdown from "./SemesterOverview/FinalsCountdown";
 import AddCourseModal from "./SemesterOverview/AddCourseModal";
 import OverviewSkeleton from "./SemesterOverview/OverviewSkeleton";
 import { useSemesterStats } from "../hooks/useSemesterStats";
-import type { CourseInfo, HomeworkEntry, LinkedCourse } from "../types/models";
+import { isLecture } from "../utility/lectures";
+import type { CourseInfo, HomeworkEntry, LectureFields, LinkedCourse } from "../types/models";
 import { BookPlus, Download } from "lucide-react";
 import "../css/SemesterOverview.css";
 
@@ -121,7 +122,7 @@ const SemesterOverview: React.FC<Props> = ({
         })),
     [links, year, semesterKey]
   );
-  const upNextTasks = useMemo(() => [...shownTasks, ...linkExams], [shownTasks, linkExams]);
+  const upNextTasks = useMemo(() => [...shownTasks.filter((t) => !isLecture(t)), ...linkExams], [shownTasks, linkExams]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -155,7 +156,8 @@ const SemesterOverview: React.FC<Props> = ({
     startTime?: string,
     endTime?: string,
     notes?: string,
-    color?: string
+    color?: string,
+    lecture?: LectureFields
   ) => {
     try {
       setIsLoadingAction(true);
@@ -165,7 +167,7 @@ const SemesterOverview: React.FC<Props> = ({
       // A linked course's task lives in its own semester: save it there.
       const link = links.find((l) => l.name === course);
       const target = link ? { year: link.year, semester: link.semester } : { year, semester: semesterKey };
-      await addHomework(id, name, dueDate, status, target.year, target.semester, course, ignoreOverdue, prevLocation, startTime, endTime, notes, color);
+      await addHomework(id, name, dueDate, status, target.year, target.semester, course, ignoreOverdue, prevLocation, startTime, endTime, notes, color, undefined, lecture);
       setCalSelected(dueDate);
       setTaskModalOpen(false);
       setTaskEditTask(null);

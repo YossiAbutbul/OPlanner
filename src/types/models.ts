@@ -18,7 +18,16 @@ export interface HomeworkEntry {
   // A study session the AI Assistant planned. Not shown anywhere; it keeps
   // the Assistant from treating its own plan as new work to plan for.
   study?: boolean;
+  // A lecture to watch (see utility/lectures): dueDate is when it's given,
+  // COMPLETED means watched. "task" marks an imported lecture the student
+  // turned back into a plain task. Unset on ordinary tasks.
+  kind?: "lecture" | "task";
+  recordingUrl?: string;  // http(s) link to the recording; "" when cleared
+  stoppedAt?: string;     // "42:10" or "1:05:00"; "" when cleared
 }
+
+// What the task editor saves on top of a task's own fields.
+export type LectureFields = Pick<HomeworkEntry, "kind" | "recordingUrl" | "stoppedAt">;
 
 // Generic time-blocked calendar event, not tied to a course.
 // Stored at users/{uid}/timeBlocks/{id}
@@ -101,6 +110,8 @@ export interface CourseMeta {
   // marks count until it's reached ("assignments count up to 12%"). Unset:
   // every assignment counts.
   gradeCap?: number;
+  // Where the course's recordings live, for lectures with no link of their own.
+  recordingsUrl?: string;
 }
 
 // Course-level metadata returned by getAllYearsAndSemesters().

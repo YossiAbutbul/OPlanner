@@ -2,7 +2,9 @@ import React, { useMemo, useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { HomeworkEntry } from "../context/HomeworkContext";
-import { isOverdue } from "../utility/dayCalendar";
+import { useMonthSwipe } from "../hooks/useMonthSwipe";
+import { MONTHS, WEEKDAYS, isOverdue, toIso } from "../utility/dayCalendar";
+import { isLecture } from "../utility/lectures";
 import "../css/CourseCalendar.css";
 
 interface Props {
@@ -17,19 +19,6 @@ interface Props {
   /** Max number of task pills to render per day cell before the "+N more" pill. */
   maxVisibleTasks?: number;
 }
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-
-const toIso = (d: Date) => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-};
 
 const FULL_WEEKDAYS = [
   "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
@@ -91,7 +80,8 @@ const CourseCalendar: React.FC<Props> = ({
 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, HomeworkEntry[]>();
-    for (const t of tasks) {
+    // Lectures go last in a day, so deadlines keep the visible slots.
+    for (const t of [...tasks.filter((x) => !isLecture(x)), ...tasks.filter(isLecture)]) {
       const iso = toIso(new Date(t.dueDate));
       if (!map.has(iso)) map.set(iso, []);
       map.get(iso)!.push(t);
@@ -178,32 +168,7 @@ const CourseCalendar: React.FC<Props> = ({
     setPopoverPos(null);
   };
 
-  const swipeRef = useRef<{ x: number; y: number } | null>(null);
-  const [slideDir, setSlideDir] = useState<"left" | "right" | null>(null);
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
-    swipeRef.current = { x: t.clientX, y: t.clientY };
-  };
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (!swipeRef.current) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - swipeRef.current.x;
-    const dy = t.clientY - swipeRef.current.y;
-    swipeRef.current = null;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    if (dx < 0) {
-      setSlideDir("left");
-      goNext();
-    } else {
-      setSlideDir("right");
-      goPrev();
-    }
-  };
-  useEffect(() => {
-    if (!slideDir) return;
-    const t = setTimeout(() => setSlideDir(null), 220);
-    return () => clearTimeout(t);
-  }, [slideDir]);
+  const { slideDir, setSlideDir, onTouchStart, onTouchEnd } = useMonthSwipe(goPrev, goNext);
 
   const hoverTasks = hoverIso ? tasksByDate.get(hoverIso) || [] : [];
 
@@ -234,8 +199,8 @@ const CourseCalendar: React.FC<Props> = ({
       <div
         className="cal-grid"
         ref={gridRef}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
         key={`${cursor.year}-${cursor.month}`}
         data-slide={slideDir || undefined}
       >
@@ -268,7 +233,9 @@ const CourseCalendar: React.FC<Props> = ({
                     return (
                       <span
                         key={`${t.course}|${t.id}`}
-                        className={`cal-task ${c ? "cal-task-custom" : `cal-task-${taskBucket(t, today)}`}${done ? " cal-task-done" : ""}`}
+                        // Hebrew reads from the right, so a long name loses its end.
+                        dir="auto"
+                        className={`cal-task ${c ? "cal-task-custom" : `cal-task-${taskBucket(t, today)}`}${done ? " cal-task-done" : ""}${isLecture(t) ? " cal-task-lecture" : ""}`}
                         // The chip tints itself from --c (see CourseCalendar.css).
                         style={c ? ({ "--c": c } as React.CSSProperties) : undefined}
                       >
@@ -305,7 +272,9 @@ const CourseCalendar: React.FC<Props> = ({
               const c = colorOf?.(t);
               const done = t.status === "COMPLETED";
               const overdue = !done && !t.ignoreOverdue && isOverdue(t.dueDate, t.endTime ?? t.startTime);
-              const status = done ? "Done" : overdue ? "Overdue" : "Pending";
+              const status = isLecture(t)
+                ? done ? "Watched" : "Lecture"
+                : done ? "Done" : overdue ? "Overdue" : "Pending";
               const statusClass = done ? "is-done" : overdue ? "is-overdue" : "is-pending";
               const time = t.endTime ?? t.startTime;
               return (
@@ -320,7 +289,7 @@ const CourseCalendar: React.FC<Props> = ({
                     aria-hidden="true"
                   />
                   <span className="cal-popover-text">
-                    <span className="cal-popover-name">{t.name}</span>
+                    <span className="cal-popover-name" dir="auto">{t.name}</span>
                     <span className="cal-popover-meta">
                       {t.course === "reminders" ? "Reminder" : t.course}
                       {time ? ` · ${time}` : ""}

@@ -27,6 +27,25 @@ const bootstrappedKey = (uid: string) => `oplanner.bootstrapped.${uid}`;
 const homeworkCacheKey = (uid: string, year: number, sem: string, course: string) =>
   `oplanner.homework.${uid}.${year}|${sem}|${course}`;
 
+type Semester = YearTreeData["semesters"][number];
+
+const withSemester = (years: YearTreeData[], year: number, key: string, edit: (s: Semester) => Semester) =>
+  years.map((y) =>
+    y.year !== year ? y : { ...y, semesters: y.semesters.map((s) => (s.key === key ? edit(s) : s)) }
+  );
+
+const withCourse = (
+  years: YearTreeData[],
+  year: number,
+  key: string,
+  course: string,
+  patch: Partial<Semester["courses"][number]>
+) =>
+  withSemester(years, year, key, (s) => ({
+    ...s,
+    courses: s.courses.map((c) => (c.name === course ? { ...c, ...patch } : c)),
+  }));
+
 // Owns the year/semester/course tree: fetch, cache, mutate (colors, finals,
 // reorder, add/delete year). Optimistic local update + Firestore write,
 // rollback on failure.
@@ -152,85 +171,62 @@ export function useYearTree(
     [persistYears]
   );
 
-  const handleUpdateYearColor = useCallback(
-    async (year: number, color: string | null) => {
+  // Change the tree on screen and in the cache at once; the returned function
+  // puts it back if the save fails.
+  const editTree = useCallback(
+    (edit: (years: YearTreeData[]) => YearTreeData[]) => {
       let prev: YearTreeData[] = [];
       setYears((curr) => {
         prev = curr;
-        const next = curr.map((y) =>
-          y.year === year ? { ...y, color: color ?? undefined } : y
-        );
+        const next = edit(curr);
         persistYears(next);
         return next;
       });
-      const ok = await setYearColor(year, color);
-      if (!ok) {
+      return () => {
         setYears(prev);
         persistYears(prev);
+      };
+    },
+    [persistYears]
+  );
+
+  const handleUpdateYearColor = useCallback(
+    async (year: number, color: string | null) => {
+      const undo = editTree((ys) =>
+        ys.map((y) => (y.year === year ? { ...y, color: color ?? undefined } : y))
+      );
+      if (!(await setYearColor(year, color))) {
+        undo();
         throw new Error("Failed to save year color. Check your connection and try again.");
       }
     },
-    [persistYears]
+    [editTree]
   );
 
   const handleUpdateSemesterColor = useCallback(
     async (year: number, semesterKey: string, color: string | null) => {
-      let prev: YearTreeData[] = [];
-      setYears((curr) => {
-        prev = curr;
-        const next = curr.map((y) => {
-          if (y.year !== year) return y;
-          return {
-            ...y,
-            semesters: y.semesters.map((s) =>
-              s.key === semesterKey ? { ...s, color: color ?? undefined } : s
-            ),
-          };
-        });
-        persistYears(next);
-        return next;
-      });
-      const ok = await setSemesterColor(year, semesterKey, color);
-      if (!ok) {
-        setYears(prev);
-        persistYears(prev);
+      const undo = editTree((ys) =>
+        withSemester(ys, year, semesterKey, (s) => ({ ...s, color: color ?? undefined }))
+      );
+      if (!(await setSemesterColor(year, semesterKey, color))) {
+        undo();
         throw new Error("Failed to save semester color. Check your connection and try again.");
       }
     },
-    [persistYears]
+    [editTree]
   );
 
   const handleUpdateCourseColor = useCallback(
     async (year: number, semesterKey: string, course: string, color: string | null) => {
-      let prev: YearTreeData[] = [];
-      setYears((curr) => {
-        prev = curr;
-        const next = curr.map((y) => {
-          if (y.year !== year) return y;
-          return {
-            ...y,
-            semesters: y.semesters.map((s) => {
-              if (s.key !== semesterKey) return s;
-              return {
-                ...s,
-                courses: s.courses.map((c) =>
-                  c.name === course ? { ...c, color: color ?? undefined } : c
-                ),
-              };
-            }),
-          };
-        });
-        persistYears(next);
-        return next;
-      });
-      const ok = await setCourseColor(year, semesterKey, course, color);
-      if (!ok) {
-        setYears(prev);
-        persistYears(prev);
+      const undo = editTree((ys) =>
+        withCourse(ys, year, semesterKey, course, { color: color ?? undefined })
+      );
+      if (!(await setCourseColor(year, semesterKey, course, color))) {
+        undo();
         throw new Error("Failed to save course color. Check your connection and try again.");
       }
     },
-    [persistYears]
+    [editTree]
   );
 
   // The Final Exam task was edited somewhere (task dialog, table, sidebar):
@@ -267,65 +263,25 @@ export function useYearTree(
 
   const handleUpdateCourseFinalDate = useCallback(
     async (year: number, semesterKey: string, course: string, date: string | null) => {
-      let prev: YearTreeData[] = [];
-      setYears((curr) => {
-        prev = curr;
-        const next = curr.map((y) => {
-          if (y.year !== year) return y;
-          return {
-            ...y,
-            semesters: y.semesters.map((s) => {
-              if (s.key !== semesterKey) return s;
-              return {
-                ...s,
-                courses: s.courses.map((c) =>
-                  c.name === course ? { ...c, finalDate: date ?? undefined } : c
-                ),
-              };
-            }),
-          };
-        });
-        persistYears(next);
-        return next;
-      });
-      const ok = await setCourseFinalDate(year, semesterKey, course, date);
-      if (!ok) {
-        setYears(prev);
-        persistYears(prev);
+      const undo = editTree((ys) =>
+        withCourse(ys, year, semesterKey, course, { finalDate: date ?? undefined })
+      );
+      if (!(await setCourseFinalDate(year, semesterKey, course, date))) {
+        undo();
         throw new Error("Failed to save final date. Check your connection and try again.");
       }
       // Bust homework cache so next read pulls the updated/created/deleted final task.
       if (user) lsCache.remove(homeworkCacheKey(user.uid, year, semesterKey, course));
       await bustHomeworkCache(year, semesterKey, course);
     },
-    [persistYears, user, bustHomeworkCache]
+    [editTree, user, bustHomeworkCache]
   );
 
   // Swap one semester's links in the tree (keyed by year + semester key).
   const setLinks = useCallback(
-    (year: number, semesterKey: string, edit: (links: LinkedCourse[]) => LinkedCourse[]) => {
-      let prev: YearTreeData[] = [];
-      setYears((curr) => {
-        prev = curr;
-        const next = curr.map((y) =>
-          y.year !== year
-            ? y
-            : {
-                ...y,
-                semesters: y.semesters.map((s) =>
-                  s.key !== semesterKey ? s : { ...s, links: edit(s.links ?? []) }
-                ),
-              }
-        );
-        persistYears(next);
-        return next;
-      });
-      return () => {
-        setYears(prev);
-        persistYears(prev);
-      };
-    },
-    [persistYears]
+    (year: number, semesterKey: string, edit: (links: LinkedCourse[]) => LinkedCourse[]) =>
+      editTree((ys) => withSemester(ys, year, semesterKey, (s) => ({ ...s, links: edit(s.links ?? []) }))),
+    [editTree]
   );
 
   // Show a course in another semester. Appears at once; rolled back if the

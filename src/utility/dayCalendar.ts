@@ -11,6 +11,12 @@ export const DRAG_SNAP_MIN = 15;
 export const totalDayMinutes = (DAY_END_HOUR - DAY_START_HOUR) * 60;
 export const totalDayPx = (totalDayMinutes / 60) * PX_PER_HOUR;
 
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
 export const startOfDay = (d: Date): Date => {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -29,11 +35,11 @@ export const fmtDate = (iso: string): string => {
   return `${d}/${m}/${y.slice(2)}`;
 };
 
+// "2026-12-30" -> "30/12/2026"
+export const fmtFullDate = (iso: string): string => iso.split("-").reverse().join("/");
+
 export const capitalizeWords = (s: string): string =>
   s.replace(/\b\w/g, (c) => c.toUpperCase());
-
-export const dayName = (iso: string): string =>
-  new Date(iso).toLocaleDateString(undefined, { weekday: "short" });
 
 export const longDay = (iso: string): string =>
   new Date(iso).toLocaleDateString(undefined, {
@@ -125,6 +131,19 @@ export const minutesToHHmm = (mins: number): string => {
   const h = Math.floor(total / 60);
   const m = total % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+};
+
+// "HH:mm" plus minutes, held at 23:xx rather than rolling into tomorrow.
+export const addMinutes = (hhmm: string, mins: number): string => {
+  const [h, m] = hhmm.split(":").map(Number);
+  const total = h * 60 + m + mins;
+  return `${String(Math.min(23, Math.floor(total / 60))).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+};
+
+// The half hour we're in: what a new task or block starts on.
+export const currentSlot = (now: Date = new Date()): { start: string; end: string } => {
+  const start = `${String(now.getHours()).padStart(2, "0")}:${now.getMinutes() < 30 ? "00" : "30"}`;
+  return { start, end: addMinutes(start, 30) };
 };
 
 export const snapMin = (m: number): number => Math.round(m / DRAG_SNAP_MIN) * DRAG_SNAP_MIN;

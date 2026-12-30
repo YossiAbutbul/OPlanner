@@ -109,6 +109,9 @@ export const normalizeCourseMeta = (data: unknown): CourseMeta => {
   const gradeCap = normalizeNumber(d.gradeCap, 0, 100);
   if (gradeCap !== undefined && gradeCap > 0) meta.gradeCap = gradeCap;
 
+  if (typeof d.recordingsUrl === "string" && isValidLinkUrl(d.recordingsUrl))
+    meta.recordingsUrl = d.recordingsUrl;
+
   return meta;
 };
 

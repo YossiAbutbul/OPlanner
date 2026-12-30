@@ -7,7 +7,7 @@ import {
   useReducedMotion,
   type PanInfo,
 } from "framer-motion";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { SPRING_DEFAULT, SPRING_SHEET, project } from "../utility/motion";
 import "../css/Modal.css";
 
@@ -34,6 +34,9 @@ interface ModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   closeOnOverlay?: boolean;
+  // Set while a page inside the dialog is open: a back button joins the
+  // title, and Escape or a click outside steps back instead of closing.
+  onBack?: () => void;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -46,11 +49,17 @@ const Modal: React.FC<ModalProps> = ({
   children,
   footer,
   closeOnOverlay = true,
+  onBack,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   // Element that had focus before modal opened — restored on close so the
   // user lands back on their trigger button instead of <body>.
   const prevFocusRef = useRef<HTMLElement | null>(null);
+
+  const onBackRef = useRef(onBack);
+  useEffect(() => {
+    onBackRef.current = onBack;
+  });
 
   // Escape closes, Tab traps focus inside the modal.
   useEffect(() => {
@@ -75,7 +84,7 @@ const Modal: React.FC<ModalProps> = ({
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        (onBackRef.current ?? onClose)();
         return;
       }
       if (e.key !== "Tab") return;
@@ -151,7 +160,7 @@ const Modal: React.FC<ModalProps> = ({
       }}
       onClick={(e) => {
         if (closeOnOverlay && downOnOverlayRef.current && e.target === e.currentTarget) {
-          onClose();
+          (onBack ?? onClose)();
         }
         downOnOverlayRef.current = false;
       }}
@@ -185,6 +194,11 @@ const Modal: React.FC<ModalProps> = ({
           }}
         >
           {isSheet && <span className="app-modal-grabber" aria-hidden />}
+          {onBack && (
+            <button className="app-modal-close app-modal-back" onClick={onBack} aria-label="Back" type="button">
+              <ChevronLeft size={16} strokeWidth={2.6} />
+            </button>
+          )}
           {title ? <h3 className="app-modal-title">{title}</h3> : <span />}
           <button
             className="app-modal-close"

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Check, Info } from "lucide-react";
 import Modal from "./Modal";
 import { IcsEvent, buildTaskName } from "../utility/parseIcs";
-import { useHomework } from "../context/HomeworkContext";
+import { useHomework, type HomeworkEntry } from "../context/HomeworkContext";
 import { useTimeBlocks } from "../context/TimeBlockContext";
 import { useToast } from "../context/ToastContext";
 import { initializeYear, addCourse } from "../utility/initializeDatabase";
@@ -10,6 +10,7 @@ import { IMPORTED_TASK_PREFIX } from "../services/homework";
 import { isSafeSegment } from "../utility/firestorePath";
 import { toIso } from "../utility/dayCalendar";
 import { academicHome, academicTask, importedStatus, lectureTask } from "../utility/importTasks";
+import { isLecture, numberLectures } from "../utility/lectures";
 import type { ImportedTask } from "../utility/importTasks";
 import "../css/ImportCalendarModal.css";
 
@@ -159,7 +160,8 @@ const ImportCalendarModal: React.FC<Props> = ({ isOpen, onClose, events, onDone 
       year: number,
       semester: string,
       course: string,
-      have: { ids: Set<string>; keys: Set<string> }
+      have: { ids: Set<string>; keys: Set<string> },
+      lecture = false
     ) => {
       const key = `${t.name}|${t.dueDate}|${t.startTime}`;
       if (have.ids.has(t.id) || have.keys.has(key)) {
@@ -172,7 +174,8 @@ const ImportCalendarModal: React.FC<Props> = ({ isOpen, onClose, events, onDone 
           t.id,
           t.name,
           t.dueDate,
-          importedStatus(t.dueDate, today),
+          // Given isn't watched: only the student knows which they've seen.
+          lecture ? "PENDING" : importedStatus(t.dueDate, today),
           year,
           semester,
           course,
@@ -181,7 +184,10 @@ const ImportCalendarModal: React.FC<Props> = ({ isOpen, onClose, events, onDone 
           undefined,
           t.startTime,
           t.endTime,
-          t.notes
+          t.notes,
+          undefined,
+          undefined,
+          lecture ? { kind: "lecture" } : undefined
         );
         have.ids.add(t.id);
         have.keys.add(key);
@@ -197,11 +203,12 @@ const ImportCalendarModal: React.FC<Props> = ({ isOpen, onClose, events, onDone 
       try {
         const list = await getCourseTasks(year, semester, course, true);
         return {
+          list,
           ids: new Set(list.map((t) => t.id)),
           keys: new Set(list.map((t) => `${t.name}|${t.dueDate}|${t.startTime ?? ""}`)),
         };
       } catch {
-        return { ids: new Set<string>(), keys: new Set<string>() };
+        return { list: [] as HomeworkEntry[], ids: new Set<string>(), keys: new Set<string>() };
       }
     };
 
@@ -223,7 +230,13 @@ const ImportCalendarModal: React.FC<Props> = ({ isOpen, onClose, events, onDone 
       const lectures = g.events.filter((x) => groupOf(x) === "meeting");
       if (lectures.length) {
         const have = await existingIn(g.year, g.semester, g.course);
-        for (const e of lectures) await addTimedTask(lectureTask(e, g.course), g.year, g.semester, g.course, have);
+        // Numbered among all the course's lectures, not only the ones in the file.
+        const incoming = lectures.map((e) => lectureTask(e, g.course));
+        const ids = new Set(incoming.map((t) => t.id));
+        const others = have.list.filter((t) => isLecture(t) && !ids.has(t.id));
+        const numbered = numberLectures<ImportedTask | HomeworkEntry>([...others, ...incoming]);
+        const byId = new Map(numbered.map((t) => [t.id, t.name]));
+        for (const t of incoming) await addTimedTask({ ...t, name: byId.get(t.id) ?? t.name }, g.year, g.semester, g.course, have, true);
       }
 
       const taskEvents = g.events.filter((x) => TASK_GROUPS.includes(groupOf(x)));
