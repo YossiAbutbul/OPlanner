@@ -8,13 +8,14 @@
   height: 100svh;
   min-height: 0;
   background: var(--canvas);
-  /* Ends above the keyboard, so every field can scroll into view. */
-  box-sizing: border-box;
-  padding-bottom: var(--kb);
 }
 
-/* Behind a dialog it has nothing to show. */
-body:has(> .app-modal-overlay) .main-layout { padding-bottom: 0; }
+/* The page goes on under the keyboard, with room for every field to scroll
+   above it. Behind a dialog it has nothing to show. */
+:root[data-keyboard] body:not(:has(> .app-modal-overlay)) .main-content {
+  padding-bottom: calc(2.5rem + var(--kb)) !important;
+  scroll-padding-bottom: var(--kb);
+}
 
 .main-content {
   flex: 1;

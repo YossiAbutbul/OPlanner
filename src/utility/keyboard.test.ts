@@ -47,9 +47,9 @@ describe("watchKeyboard", () => {
     show(460);
     show(460);
     expect(animate).toHaveBeenCalledTimes(1);
-    expect(animate).toHaveBeenCalledWith({ translate: ["0 340px", "0 0"] }, expect.anything());
+    expect(animate).toHaveBeenCalledWith({ translate: ["0 340px", "0 0px"] }, expect.anything());
     show(800);
-    expect(animate).toHaveBeenLastCalledWith({ translate: ["0 -340px", "0 0"] }, expect.anything());
+    expect(animate).toHaveBeenLastCalledWith({ translate: ["0 -340px", "0 0px"] }, expect.anything());
   });
 
   it("brings notes inside a form into view as a whole box", () => {
@@ -86,7 +86,7 @@ describe("watchKeyboard", () => {
     content.animate = vi.fn(() => move) as never;
     show(460);
     show(800);
-    expect(content.animate).toHaveBeenLastCalledWith({ translate: ["0 -200px", "0 0"] }, expect.anything());
+    expect(content.animate).toHaveBeenLastCalledWith({ translate: ["0 -200px", "0 0px"] }, expect.anything());
     expect(page.style.getPropertyValue("--kb-hold")).toBe("200px");
     move.onfinish!();
     expect(page.hasAttribute("data-kb-hold")).toBe(false);
@@ -101,5 +101,112 @@ describe("watchKeyboard", () => {
     document.getElementById("b")!.focus();
     show(460);
     expect(kb()).toBe("0px");
+  });
+
+  describe("on a phone", () => {
+    const own = Object.assign(new EventTarget(), { overlaysContent: false, boundingRect: { height: 0 } });
+    const ownShow = (height: number) => {
+      own.boundingRect = { height };
+      own.dispatchEvent(new Event("geometrychange"));
+    };
+    const start = (virtualKeyboard?: EventTarget) => {
+      stop();
+      Object.defineProperty(navigator, "virtualKeyboard", { value: virtualKeyboard, configurable: true });
+      window.matchMedia = vi.fn((q: string) => ({ matches: q.includes("coarse") })) as never;
+      stop = watchKeyboard();
+    };
+    const tap = (id: string) => {
+      const el = document.getElementById(id)!;
+      el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      el.focus();
+    };
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.clear();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      Reflect.deleteProperty(navigator, "virtualKeyboard");
+    });
+
+    it("makes room as a field is tapped, as tall as the keyboard was last time", () => {
+      start();
+      tap("a");
+      expect(kb()).toBe("304px");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      // Taller than guessed, so the field is brought back into view.
+      show(460);
+      expect(kb()).toBe("340px");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
+      document.getElementById("a")!.blur();
+      show(800);
+      expect(kb()).toBe("0px");
+      tap("a");
+      expect(kb()).toBe("340px");
+    });
+
+    it("gives the room back when no keyboard comes, and stops expecting one", () => {
+      start();
+      tap("a");
+      vi.advanceTimersByTime(1000);
+      expect(kb()).toBe("0px");
+      document.getElementById("a")!.blur();
+      tap("a");
+      expect(kb()).toBe("0px");
+    });
+
+    it("leaves a field focused by the app alone until its keyboard shows", () => {
+      start();
+      vi.advanceTimersByTime(1000);
+      document.getElementById("a")!.focus();
+      expect(kb()).toBe("0px");
+    });
+
+    it("takes the keyboard over from a browser that allows it", () => {
+      start(own);
+      expect(own.overlaysContent).toBe(true);
+      tap("a");
+      // Moves with the keyboard, not before it.
+      expect(kb()).toBe("0px");
+      ownShow(330);
+      expect(kb()).toBe("330px");
+      // The field is left first; the keyboard sets off a moment later.
+      document.getElementById("a")!.blur();
+      ownShow(330);
+      expect(kb()).toBe("330px");
+      tap("a");
+      // Closed with the phone's back button: the field keeps its focus.
+      ownShow(0);
+      expect(kb()).toBe("0px");
+    });
+
+    it("rides the keyboard both ways, and lays the page out once it's there", () => {
+      const dialog = document.createElement("div");
+      dialog.className = "app-modal";
+      document.body.append(dialog);
+      dialog.getBoundingClientRect = () => ({ top: 500 - parseInt(kb() || "0") }) as DOMRect;
+      Object.defineProperty(dialog, "offsetTop", { get: () => 500 - parseInt(kb() || "0") });
+      Object.defineProperty(dialog, "offsetHeight", { value: 300 });
+      const move = { cancel: vi.fn(), onfinish: null as null | (() => void) };
+      dialog.animate = vi.fn(() => move) as never;
+      start(own);
+      tap("a");
+      ownShow(330);
+      expect(dialog.animate).toHaveBeenLastCalledWith({ translate: ["0 0px", "0 -330px"] }, expect.anything());
+      expect(kb()).toBe("0px");
+      move.onfinish!();
+      expect(kb()).toBe("330px");
+      ownShow(0);
+      expect(dialog.animate).toHaveBeenLastCalledWith({ translate: ["0 0px", "0 330px"] }, expect.anything());
+      expect(kb()).toBe("330px");
+      move.onfinish!();
+      expect(kb()).toBe("0px");
+      // On to another field halfway up: the room is made at once.
+      ownShow(330);
+      vi.useRealTimers();
+      document.getElementById("a")!.blur();
+      document.getElementById("a")!.focus();
+      return vi.waitFor(() => expect(kb()).toBe("330px"));
+    });
   });
 });

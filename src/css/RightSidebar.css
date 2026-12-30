@@ -821,18 +821,6 @@
 
 /* The glow stays (it's light, not a see-through surface); only the frosted
    list turns solid. */
-@media (prefers-reduced-transparency: reduce) {
-  .rs-agent-form {
-    background: #20232a;
-    backdrop-filter: none;
-  }
-
-  .rs-agent-chip {
-    background: color-mix(in srgb, var(--rs-elev) 65%, transparent);
-    backdrop-filter: none;
-  }
-}
-
 .rs-agent-wrap[hidden] {
   display: none;
 }
@@ -1995,4 +1983,34 @@
   flex: none;
   margin-top: -0.6rem;
   pointer-events: none;
+}
+
+/* Blur and drifting light are redrawn on every frame, which makes a phone
+   drop the ones where the field rides the keyboard. */
+@media (pointer: coarse) {
+  .rs-glow::before,
+  .rs-glow::after {
+    animation: none;
+  }
+
+  .rs-agent-form {
+    background: #20232a;
+    backdrop-filter: none;
+  }
+
+  .rs-agent-chip {
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .rs-agent-form {
+    background: #20232a;
+    backdrop-filter: none;
+  }
+
+  .rs-agent-chip {
+    background: color-mix(in srgb, var(--rs-elev) 65%, transparent);
+    backdrop-filter: none;
+  }
 }

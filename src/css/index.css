@@ -353,7 +353,7 @@
 
 /* Room kept at the end of a scroller while its content slides back down. */
 [data-kb-hold] { overflow-anchor: none; }
-:is(.main-content, .ne-editor, .lp, .connect)[data-kb-hold]::after,
+:is(.main-content, .ne-editor, .rs-agent-log, .lp, .connect)[data-kb-hold]::after,
 .app-modal[data-kb-hold] > .app-modal-body::after {
   content: "";
   display: block;
