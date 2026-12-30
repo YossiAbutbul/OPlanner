@@ -1,3 +1,5 @@
+document.documentElement.dataset.js = ""; // hides index.html's no-JavaScript text
+
 // Recovers from a stale index.html: after a deploy, a page cached from the
 // previous build points at /assets files that no longer exist, so the app
 // stays blank. When one of those fails to load, drop the service worker and

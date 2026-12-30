@@ -21,6 +21,7 @@ import LecturesPanel from "./LecturesPanel";
 import DayTasksModal from "./DayTasksModal";
 import DeleteModal from "./DeleteModal";
 import TabSettingsModal from "./TabSettingsModal";
+import "../css/Tabs.css";
 import "../css/MainContent.css";
 import { useHomework, HomeworkEntry } from "../context/HomeworkContext";
 import { useToast } from "../context/ToastContext";

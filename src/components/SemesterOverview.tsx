@@ -115,7 +115,7 @@ const SemesterOverview: React.FC<Props> = ({
         .filter((l) => l.finalDate)
         .map((l) => ({
           id: LINK_EXAM_ID,
-          name: "Final exam",
+          name: "Exam",
           dueDate: l.finalDate as string,
           status: l.finalDone ? "COMPLETED" : "PENDING",
           year,
@@ -200,7 +200,7 @@ const SemesterOverview: React.FC<Props> = ({
           toast.success(next ? "Exam date saved" : "Exam date cleared", {
             description: next
               ? `${course} · ${next}`
-              : `${course} keeps its final in ${link.semester}, ${link.year}.`,
+              : `${course} keeps its exam in ${link.semester}, ${link.year}.`,
           });
         })
         .catch((err: Error) => onError(err.message || "Failed to save the exam date."));
@@ -215,25 +215,25 @@ const SemesterOverview: React.FC<Props> = ({
           final.id, final.name, next, final.status, final.year, final.semester, final.course,
           final.ignoreOverdue, undefined, final.startTime, final.endTime, final.notes, final.color
         );
-        toast.success("Final exam date saved", {
+        toast.success("Exam date saved", {
           description: `${course} · ${next}`,
         });
       } else {
         void removeHomework(final.id, final.year, final.semester, final.course);
-        toast.success("Final exam date cleared", {
-          description: `${course} has no final on the calendar.`,
+        toast.success("Exam date cleared", {
+          description: `${course} has no exam on the calendar.`,
         });
       }
       return;
     }
     onUpdateCourseFinalDate(course, next)
       .then(() => {
-        toast.success(next ? "Final exam date saved" : "Final exam date cleared", {
-          description: next ? `${course} · ${next}` : `${course} has no final on the calendar.`,
+        toast.success(next ? "Exam date saved" : "Exam date cleared", {
+          description: next ? `${course} · ${next}` : `${course} has no exam on the calendar.`,
         });
       })
       .catch((err: Error) => {
-        onError(err.message || "Failed to save final date.");
+        onError(err.message || "Failed to save the exam date.");
       });
   };
 
@@ -360,7 +360,7 @@ const SemesterOverview: React.FC<Props> = ({
           <div className="ov-setup-panel">
             <h2 className="ov-setup-title">Set up {semester}</h2>
             <p className="ov-setup-text">
-              Bring in your courses to start tracking assignments, deadlines and finals.
+              Bring in your courses to start tracking assignments, deadlines and exams.
             </p>
             <div className="ov-setup-choices">
               <button

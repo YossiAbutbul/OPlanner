@@ -1,3 +1,4 @@
+import "../../css/Tabs.css";
 import React, { useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import type { PanInfo } from "framer-motion";

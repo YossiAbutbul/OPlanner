@@ -238,7 +238,7 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  height: 50px;
+  min-height: 50px;
   padding: 0 0.5rem;
   border-radius: var(--radius-md);
   transition: background-color var(--dur-1) var(--ease-out);
@@ -291,21 +291,51 @@
   color: var(--label-3);
 }
 
-.gp-name {
+.gp-name-wrap {
   flex: 1;
-  /* Hebrew names keep their start in view, lined up with the rest. */
+  display: grid;
+  min-width: 0;
+  margin-left: -0.4rem;
+}
+
+.gp-name-wrap::after {
+  content: attr(data-name);
+  visibility: hidden;
+}
+
+.gp-name,
+.gp-name-wrap::after {
+  grid-area: 1 / 1;
+  /* Hebrew names line up with the rest. */
   text-align: left;
   min-width: 0;
+  min-height: 0;
   padding: 0.3rem 0.4rem;
-  margin-left: -0.4rem;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
   font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
+  line-height: 1.35;
   letter-spacing: var(--tracking-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gp-name {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--label);
+  resize: none;
+  overflow: hidden;
+}
+
+/* As large as the field itself on phones and touch screens (index.css). */
+@media (max-width: 600px), (pointer: coarse) {
+  .gp-name-wrap::after {
+    font-size: max(16px, 1em);
+  }
 }
 
 .gp-weight:focus-visible,
@@ -407,7 +437,8 @@
 }
 
 /* Visible on every row: a control that only appears under the pointer can't
-   be found on a touch screen, and the row reads as unfinished without it. */
+   be found on a touch screen. A phone has no room for it, so there it comes
+   with tapping any of the row's fields. */
 .gp-item:hover .gp-remove,
 .gp-item:focus-within .gp-remove,
 .gp-remove:focus-visible {
@@ -589,6 +620,12 @@
   .gp-summary {
     border-right: none;
     border-bottom: 1px solid var(--separator);
+  }
+}
+
+@media (max-width: 600px) {
+  .gp-item:not(:focus-within) .gp-remove {
+    display: none;
   }
 }
 

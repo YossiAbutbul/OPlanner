@@ -133,11 +133,11 @@ export const minutesToHHmm = (mins: number): string => {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 };
 
-// "HH:mm" plus minutes, held at 23:xx rather than rolling into tomorrow.
+// "HH:mm" plus minutes, held at 23:59 rather than rolling into tomorrow.
 export const addMinutes = (hhmm: string, mins: number): string => {
   const [h, m] = hhmm.split(":").map(Number);
-  const total = h * 60 + m + mins;
-  return `${String(Math.min(23, Math.floor(total / 60))).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+  const total = Math.min(23 * 60 + 59, h * 60 + m + mins);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 };
 
 // The half hour we're in: what a new task or block starts on.

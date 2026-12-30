@@ -417,7 +417,7 @@ describe("AgentPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "מה פספסתי?" }));
 
     expect(await screen.findByText("New course")).toBeInTheDocument();
-    expect(screen.getByText("No final exam date")).toBeInTheDocument();
+    expect(screen.getByText("No exam date")).toBeInTheDocument();
     // Optional, so adding isn't blocked; the field is there to fill.
     expect(screen.getByRole("button", { name: "Add course" })).toBeEnabled();
     fireEvent.change(screen.getByTestId("date-picker"), { target: { value: "2027-02-10" } });

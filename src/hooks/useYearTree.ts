@@ -268,7 +268,7 @@ export function useYearTree(
       );
       if (!(await setCourseFinalDate(year, semesterKey, course, date))) {
         undo();
-        throw new Error("Failed to save final date. Check your connection and try again.");
+        throw new Error("Failed to save the exam date. Check your connection and try again.");
       }
       // Bust homework cache so next read pulls the updated/created/deleted final task.
       if (user) lsCache.remove(homeworkCacheKey(user.uid, year, semesterKey, course));

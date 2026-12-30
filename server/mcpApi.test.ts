@@ -340,7 +340,7 @@ describe("the tools", () => {
     const secret = await secretFor("u1");
     const view = (await callTool(secret, "get_lectures")).value();
     expect(view.courses).toMatchObject([{ course: "Calculus", finalDate: addDays(today, 25), behind: 1 }]);
-    expect((await callTool(secret, "get_course", { course: "Calculus" })).value()).toMatchObject({ finalExam: { daysLeft: 25 } });
+    expect((await callTool(secret, "get_course", { course: "Calculus" })).value()).toMatchObject({ exam: { daysLeft: 25 } });
   });
 
   it("give one course, without unsafe links", async () => {

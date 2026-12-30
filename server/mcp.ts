@@ -358,7 +358,7 @@ export const courseView = (
     course: c.name,
     semester: semesterLabel(c),
     link: courseLink(c, c.name),
-    ...(c.finalDate ? { finalExam: { date: c.finalDate, daysLeft: daysBetween(now.date, c.finalDate) } } : {}),
+    ...(c.finalDate ? { exam: { date: c.finalDate, daysLeft: daysBetween(now.date, c.finalDate) } } : {}),
     openTasks: mine.filter((t) => !t.done).slice(0, 50).map(taskOut),
     tasksDone: mine.filter((t) => t.done).length,
     ...(lectures ? { lectures } : {}),

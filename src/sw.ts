@@ -21,10 +21,10 @@ precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
 // Firestore + Auth must hit the network, never the cached shell. /connect
-// too: it has headers of its own (vercel.json).
+// too: it has headers of its own (vercel.json). /privacy is its own page.
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL("index.html"), {
-    denylist: [/^\/__\/auth\//, /^\/connect(\?|$)/, /firestore\.googleapis\.com/],
+    denylist: [/^\/__\/auth\//, /^\/connect(\?|$)/, /\/privacy(\.html)?(\?|$)/, /firestore\.googleapis\.com/],
   })
 );
 

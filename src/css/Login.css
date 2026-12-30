@@ -718,12 +718,19 @@
   font-size: 0.82rem;
 }
 
-.lp-footer a {
+.lp-footer a,
+.lp-footer button {
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--lp-soft);
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.lp-footer a:hover {
+.lp-footer a:hover,
+.lp-footer button:hover {
   color: var(--lp-text);
 }
 

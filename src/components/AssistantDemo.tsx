@@ -24,11 +24,11 @@ const SCRIPTS: Script[] = [
     lands: { name: "Lab report 3", meta: "Physics · Thu", accent: "#4cd980" },
   },
   {
-    ask: "Add my Algorithms final on Jan 20",
+    ask: "Add my Algorithms exam on Jan 20",
     status: "Checking your courses…",
     reply: "Here it is. I'll keep the countdown going.",
-    card: { kind: "Final exam", name: "Algorithms final", meta: "Tue, Jan 20 · 85 days" },
-    lands: { name: "Algorithms final", meta: "Jan 20 · 85 days", accent: "#a99cff" },
+    card: { kind: "Exam", name: "Algorithms exam", meta: "Tue, Jan 20 · 85 days" },
+    lands: { name: "Algorithms exam", meta: "Jan 20 · 85 days", accent: "#a99cff" },
   },
 ];
 

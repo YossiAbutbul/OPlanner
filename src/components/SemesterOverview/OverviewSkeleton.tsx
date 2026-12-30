@@ -102,7 +102,7 @@ const OverviewSkeleton: React.FC<{ courses: CourseInfo[] }> = ({ courses }) => {
             </ul>
           </section>
           <section className="overview-section">
-            <h2>Finals Countdown</h2>
+            <h2>Exam Countdown</h2>
             <ul className="finals-list">
               {courses.map((c) => (
                 <li key={c.name} className="finals-row">

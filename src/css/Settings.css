@@ -115,6 +115,7 @@
 .stg-tile.is-reminders { background: #e2553d; }
 .stg-tile.is-apps { background: #3b7ddd; }
 .stg-tile.is-security { background: #17994a; }
+.stg-tile.is-privacy { background: #2a8c9c; }
 
 .stg-avatar {
   flex-shrink: 0;
@@ -246,6 +247,36 @@
   border-radius: var(--radius-lg);
   background: var(--fill);
   overflow: hidden;
+}
+
+/* Privacy: one tab at a time. All of them take the same cell, so the dialog
+   keeps the height of the longest and nothing moves between tabs. */
+.pv {
+  display: flex;
+  flex-direction: column;
+}
+
+.pv .course-inner-tabs {
+  display: flex;
+  align-self: stretch;
+}
+
+.pv .course-inner-tab {
+  flex: 1 1 0;
+  padding-inline: 0;
+}
+
+.pv-pages {
+  display: grid;
+}
+
+.pv-pages > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.pv-pages > :not(.is-shown) {
+  visibility: hidden;
 }
 
 .stg-note {

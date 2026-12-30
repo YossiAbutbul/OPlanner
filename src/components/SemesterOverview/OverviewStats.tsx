@@ -81,8 +81,10 @@ const OverviewStats: React.FC<Props> = ({
   const open = expanded && hiddenCount > 0;
   // Never fewer rows than closed (a course page shows 5).
   const maxRows = Math.max(MAX_EXPANDED, upNextCount);
-  // A course page has room for 5, but doesn't hold it empty.
-  const rows = open ? Math.min(upcoming.length, maxRows) : Math.max(2, Math.min(upcoming.length, upNextCount));
+  // The semester page always holds 2, so nothing under the card moves. A
+  // course page has room for 5, but doesn't hold it empty.
+  const held = showCourse ? 2 : 1;
+  const rows = open ? Math.min(upcoming.length, maxRows) : Math.max(held, Math.min(upcoming.length, upNextCount));
 
   const dueThisWeek = useMemo(
     () => upcoming.filter((t) => timeLeft(t.dueDate).days < 7).length,

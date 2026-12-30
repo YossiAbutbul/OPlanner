@@ -77,7 +77,7 @@ export const lectureProgress = (sorted: HomeworkEntry[], now: Date = new Date())
 
 const DAY_MS = 86_400_000;
 
-// "2 a week to finish before the final". Null with nothing left, no final, or
+// "2 a week to finish before the exam". Null with nothing left, no exam, or
 // one that has passed.
 export const paceText = (left: number, finalDate: string | null | undefined, now: Date = new Date()): string | null => {
   if (!left || !finalDate) return null;
@@ -85,8 +85,8 @@ export const paceText = (left: number, finalDate: string | null | undefined, now
     (Date.parse(`${finalDate}T00:00:00Z`) - Date.parse(`${toIso(now)}T00:00:00Z`)) / DAY_MS
   );
   if (!Number.isFinite(days) || days <= 0) return null;
-  if (days < 7) return `${left} left, final in ${days} ${days === 1 ? "day" : "days"}`;
-  return `${Math.ceil(left / (days / 7))} a week to finish before the final`;
+  if (days < 7) return `${left} left, exam in ${days} ${days === 1 ? "day" : "days"}`;
+  return `${Math.ceil(left / (days / 7))} a week to finish before the exam`;
 };
 
 // Ask "how far have you got?" when the app can't know: old imports marked

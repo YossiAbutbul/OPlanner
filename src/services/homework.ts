@@ -8,6 +8,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { db } from "../firebase";
+import { examName } from "../utility/examName";
 import { seg } from "../utility/firestorePath";
 import { numberLectures } from "../utility/lectures";
 import type { HomeworkEntry } from "../types/models";
@@ -60,6 +61,7 @@ export const fetchCourseTasks = async (
   // Numbered here, so every view shows the same name.
   return numberLectures(snap.docs.map((d) => ({
     ...d.data(),
+    ...(d.id === FINAL_TASK_ID ? { name: examName(String(d.data().name ?? "")) } : {}),
     id: d.id,
     year,
     semester,

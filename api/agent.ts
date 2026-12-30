@@ -34,6 +34,8 @@ import {
   parseCourseProposal,
   parseBlockProposal,
   parseGradeWeightsProposal,
+  FINAL_TASK_ID,
+  examName,
   gradeSheetView,
   filterTimeBlocks,
   takeGlobal,
@@ -69,7 +71,7 @@ const taskFields = (d: QueryDocumentSnapshot, course: string): Omit<TaskView, "i
   const t = d.data();
   return {
     course,
-    name: typeof t.name === "string" ? t.name.slice(0, 200) : "",
+    name: typeof t.name !== "string" ? "" : (d.id === FINAL_TASK_ID ? examName(t.name) : t.name).slice(0, 200),
     dueDate: typeof t.dueDate === "string" ? t.dueDate : "",
     ...(typeof t.startTime === "string" ? { startTime: t.startTime } : {}),
     ...(typeof t.endTime === "string" ? { endTime: t.endTime } : {}),
