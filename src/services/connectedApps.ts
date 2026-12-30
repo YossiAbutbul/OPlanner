@@ -1,4 +1,5 @@
 import { auth } from "../firebase";
+import { lsCache } from "../hooks/useLocalStorageCache";
 
 // Apps that can read this planner (api/connected-apps.ts).
 
@@ -36,10 +37,24 @@ const call = async <T>(method: string, body?: object, query = ""): Promise<T> =>
   return data;
 };
 
-export const listConnectedApps = async (): Promise<ConnectedApp[]> => (await call<{ apps: ConnectedApp[] }>("GET")).apps;
+// The last list seen, so Settings can show it while the server answers.
+// Signing out clears it (services/localData.ts).
+const LAST_KEY = "oplanner.connectedApps";
+
+export const lastConnectedApps = (): ConnectedApp[] | null => {
+  const last = lsCache.read<unknown>(LAST_KEY);
+  return Array.isArray(last) ? (last as ConnectedApp[]) : null;
+};
+
+export const listConnectedApps = async (): Promise<ConnectedApp[]> => {
+  const { apps } = await call<{ apps: ConnectedApp[] }>("GET");
+  lsCache.write(LAST_KEY, apps);
+  return apps;
+};
 
 export const disconnectApp = async (id: string): Promise<void> => {
   await call("DELETE", undefined, `?id=${id}`);
+  lsCache.write(LAST_KEY, (lastConnectedApps() ?? []).filter((a) => a.id !== id));
 };
 
 // Who sent the student here. `query` is the address the app opened.

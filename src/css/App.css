@@ -156,7 +156,7 @@
     position: fixed;
     top: 0;
     left: 0;
-    width: clamp(240px, 80vw, 320px);
+    width: var(--sidebar-w);
     height: 100vh;
     height: 100svh;
     z-index: var(--z-mobile-nav);
@@ -171,7 +171,10 @@
     box-shadow: 12px 0 40px rgba(0, 0, 0, 0.35);
   }
 
+  /* Drawers: their own width, whatever the columns were dragged to. What's
+     inside them (the course names) is sized from these too. */
   :root {
+    --sidebar-w: clamp(240px, 80vw, 320px);
     --rsidebar-w: clamp(240px, 80vw, 320px);
   }
 

@@ -6,13 +6,16 @@ or delete.
 
 ## Connect
 
-Settings → **Connected apps** → **Connect**. The app then opens OPlanner, which
-asks whether to allow it. No key or password is copied anywhere.
+Settings → **Connected apps** → **Connect** shows the steps and a button that
+opens the app. The app then opens OPlanner, which asks whether to allow it. No key or password is copied anywhere.
 
 - **Claude**: opens Claude's form with the name and address filled in.
 - **ChatGPT**: copy the address, then [Plugins](https://chatgpt.com/plugins) →
   plus → **Add custom MCP server**. OpenAI offers it on Business, Enterprise and
   Edu plans.
+
+Claude adds the connector first and starts the sign-in only when **Connect** is
+pressed on its connectors page. Nothing on our side can skip that.
 
 To disconnect, remove it in OPlanner. The access ends at once.
 
