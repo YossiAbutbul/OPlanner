@@ -133,4 +133,4 @@ More detail: [study assistant](docs/agent.md) ·
 
 ---
 
-Made by [Yossi Abutbul](https://github.com/YossiAbutbul). MIT licensed.
+Made by [Yossi Abutbul](https://github.com/YossiAbutbul). [MIT licensed](LICENSE).

@@ -1355,20 +1355,17 @@ button.finals-badge:active {
    the card. */
 .course-inner-tabs.ovc-tabs {
   display: flex;
+  container: ovc-tabs / inline-size;
   align-self: stretch;
   margin-bottom: 0.7rem;
 }
 
 .ovc-tabs .course-inner-tab {
-  flex: 1 1 auto;
-  padding-inline: 0.4rem;
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0;
   white-space: nowrap;
 }
-
-/* Set shares, so the badge coming or going moves nothing; the last one has
-   room for it even in a narrow card. */
-.ovc-tabs .course-inner-tab { flex: 1 1 0; min-width: 0; padding-inline: 0; }
-.ovc-tabs .course-inner-tab:last-child { flex-grow: 1.45; }
 
 /* Reminders for today or overdue; no badge when there are none. */
 .ovc-count {
@@ -1386,6 +1383,19 @@ button.finals-badge:active {
   font-weight: 650;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+/* No room for the number in a third of a narrow card: a dot says it. */
+@container ovc-tabs (max-width: 330px) {
+  .ovc-count {
+    min-width: 7px;
+    height: 7px;
+    margin-inline-start: 0.3rem;
+    padding: 0;
+    background: var(--danger);
+    font-size: 0;
+    vertical-align: middle;
+  }
 }
 
 /* The card. Its frame stays still while the lists change inside it, and the
