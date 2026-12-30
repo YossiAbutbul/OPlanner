@@ -130,7 +130,7 @@ const FinalsCountdown: React.FC<Props> = ({
               )}
             </DatePicker>
             <span className="finals-text">
-              <span className="finals-row-name">{capitalizeWords(c.name)}</span>
+              <span className="finals-row-name" dir="auto">{capitalizeWords(c.name)}</span>
               <span className="finals-sub" dir="ltr">
                 {linkedFrom?.(c.name) && (
                   <span className="finals-linked" title={`From ${linkedFrom(c.name)}`}>

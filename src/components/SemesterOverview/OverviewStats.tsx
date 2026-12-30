@@ -81,7 +81,8 @@ const OverviewStats: React.FC<Props> = ({
   const open = expanded && hiddenCount > 0;
   // Never fewer rows than closed (a course page shows 5).
   const maxRows = Math.max(MAX_EXPANDED, upNextCount);
-  const rows = open ? Math.min(upcoming.length, maxRows) : upNextCount;
+  // A course page has room for 5, but doesn't hold it empty.
+  const rows = open ? Math.min(upcoming.length, maxRows) : Math.max(2, Math.min(upcoming.length, upNextCount));
 
   const dueThisWeek = useMemo(
     () => upcoming.filter((t) => timeLeft(t.dueDate).days < 7).length,
@@ -175,7 +176,7 @@ const OverviewStats: React.FC<Props> = ({
                       <span className="ovs-upnext-day">{d.getDate()}</span>
                     </span>
                     <span className="ovs-upnext-text">
-                      <span className="ovs-upnext-name">{capitalizeWords(t.name)}</span>
+                      <span className="ovs-upnext-name" dir="auto">{capitalizeWords(t.name)}</span>
                       <span className="ovs-upnext-meta">
                         {[showCourse ? (t.course === "reminders" ? "Reminder" : capitalizeWords(t.course)) : null, time]
                           .filter(Boolean)

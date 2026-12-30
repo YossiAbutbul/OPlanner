@@ -197,6 +197,15 @@
   overflow-x: clip;
 }
 
+/* The clip edge sits 8px outside the fields, so a focus ring or an error's
+   nudge isn't cut off. The phone sheet already has padding there. */
+@media (min-width: 481px) {
+  .app-modal-body {
+    margin-inline: -8px;
+    padding-inline: 8px;
+  }
+}
+
 .app-modal-body p {
   margin: 0 0 0.75rem;
   color: var(--label-2);
@@ -650,16 +659,14 @@
 }
 
 /* Delete account dialog. */
-.delete-account-hint {
-  margin: 0.9rem 0 0;
-  font-size: 0.8125rem;
-  color: var(--label-3);
+form > .note-or-error {
+  margin-top: 0.9rem;
 }
 
-.delete-account-error {
-  margin: 0.8rem 0 0;
+.app-modal-body .delete-account-hint {
+  margin: 0;
   font-size: 0.8125rem;
-  color: var(--danger-text);
+  color: var(--label-3);
 }
 
 /* A note above an editor's fields (EditorModal), e.g. a task from another
@@ -700,7 +707,6 @@
 .app-modal .modal-pair { display: flex; }
 .app-modal .modal-pair > * { flex: 1 1 0; min-width: 0; }
 .app-modal .modal-reveal-side > * { white-space: nowrap; }
-.app-modal .modal-reveal-side > .lec-error { white-space: normal; }
 
 /* Its own block, so margins inside count toward the height it opens to. */
 .app-modal .modal-reveal { display: flow-root; flex: none; }
@@ -759,10 +765,20 @@
 .app-modal .app-modal-body:has(> .modal-pages) { overflow: visible; }
 
 /* Edge to edge: the page is the dialog, with no box drawn inside it. */
-.modal-notes-page {
+.modal-notes-frame {
   position: absolute;
   inset: -0.25rem -1.35rem -1.35rem;
   z-index: 1;
+  /* clip, not hidden: while the page slides in, a caret at the right end of a
+     Hebrew line is still outside, and the browser would scroll the whole dialog
+     sideways to show it. */
+  overflow: clip;
+  pointer-events: none;
+}
+
+.modal-notes-page {
+  height: 100%;
+  pointer-events: auto;
 }
 
 .ne-wrap-page,
@@ -787,30 +803,23 @@
 .app-modal-back { margin-inline-end: -0.15rem; }
 
 @media (max-width: 759px) {
-  /* The form is longer than the screen here; the notes page fits it. */
+  /* Below the form, not beside it: room for about five lines. */
+  .app-modal .modal-side .ne-collapsed { height: 152px; }
+
+  /* The form can be longer than the screen here; the notes page is as tall as
+     what showed of it (EditorModal). */
   .modal-pages.is-notes {
-    height: calc(92svh - 12rem);
+    height: var(--notes-height, calc(92svh - 12rem));
     transition: height var(--kb-move);
   }
   .modal-pages.is-notes > .modal-main-page { height: 0; overflow: hidden; }
 }
 
 @media (max-width: 480px) {
-  .modal-notes-page { inset: -0.85rem calc(-1 * var(--space-4, 1rem)); }
+  .modal-notes-frame { inset: -0.85rem calc(-1 * var(--space-4, 1rem)); }
   .ne-wrap-page .ne-editor .ProseMirror { padding: 1rem; }
 
-  /* One swipeable row of tools. */
   .ne-wrap-page .ne-inline-toolbar { padding: 0.4rem 0; }
-  .ne-wrap-page .ne-toolbar {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 0 0.75rem;
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 1.5rem), transparent);
-    mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 1.5rem), transparent);
-  }
-  .ne-wrap-page .ne-toolbar > * { flex-shrink: 0; }
 }
 
 /* While typing, the buttons wait at the end of the form instead of covering

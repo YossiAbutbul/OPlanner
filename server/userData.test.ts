@@ -19,16 +19,24 @@ describe("user data", () => {
     const db = {
       doc: (path: string) => ({ path, delete: async () => void deleted.push(path) }),
       recursiveDelete: vi.fn(async (ref: { path: string }) => void deleted.push(`${ref.path}/**`)),
+      collection: (c: string) => ({
+        where: (_f: string, _op: string, uid: string) => ({
+          get: async () => ({ docs: [{ ref: { delete: async () => void deleted.push(`${c} of ${uid}`) } }] }),
+        }),
+      }),
     } as unknown as Firestore;
     await deleteUserData(db, "u1");
-    expect(deleted.sort()).toEqual(["agentReplyCache/u1/**", "agentUsage/u1", "agentWaitlist/u1", "users/u1/**"]);
+    expect(deleted.sort()).toEqual(["agentReplyCache/u1/**", "agentUsage/u1", "agentWaitlist/u1", "passkeys of u1", "users/u1/**"]);
   });
 
   it("collects every uid that has data, once", async () => {
     const ids: Record<string, string[]> = { users: ["b", "a"], agentReplyCache: ["d"], agentUsage: ["a", "c"], agentWaitlist: [] };
     const db = {
-      collection: (c: string) => ({ listDocuments: async () => ids[c].map((id) => ({ id })) }),
+      collection: (c: string) => ({
+        listDocuments: async () => ids[c].map((id) => ({ id })),
+        select: () => ({ get: async () => ({ docs: [{ get: () => "e" }, { get: () => "a" }] }) }),
+      }),
     } as unknown as Firestore;
-    expect(await uidsWithData(db)).toEqual(["a", "b", "c", "d"]);
+    expect(await uidsWithData(db)).toEqual(["a", "b", "c", "d", "e"]);
   });
 });

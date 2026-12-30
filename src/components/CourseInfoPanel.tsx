@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, Link2, Pencil, Trash2, X } from "lucide-react";
 import NotesEditor from "./NotesEditor";
 import DeleteModal from "./DeleteModal";
+import { FieldError, fieldProps } from "./FieldLabel";
+import { useFieldErrors } from "../hooks/useFieldErrors";
 import { useCourseMeta } from "../hooks/useCourseMeta";
 import { useToast } from "../context/ToastContext";
 import { MAX_LINKS, isValidLinkUrl } from "../services/courseMeta";
@@ -60,7 +62,13 @@ const CourseInfoPanel: React.FC<Props> = ({ activeTab, assignments }) => {
   // instant; re-synced when the remote set actually changes.
   const [links, setLinks] = useState<CourseLink[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [draftError, setDraftError] = useState<string | null>(null);
+  const { errorOf, show, check } = useFieldErrors(
+    {
+      "cip-link-name": !!draft && !draft.label.trim() && "Enter a name",
+      "cip-link-url": !!draft && !isValidLinkUrl(draft.url.trim()) && (draft.url.trim() ? "Start with https://" : "Add a link"),
+    },
+    draft?.id
+  );
   // Link pending delete confirmation (null = no modal).
   const [pendingDelete, setPendingDelete] = useState<CourseLink | null>(null);
 
@@ -90,26 +98,22 @@ const CourseInfoPanel: React.FC<Props> = ({ activeTab, assignments }) => {
   };
 
   const startAdd = () => {
-    setDraftError(null);
     setDraft({ id: crypto.randomUUID(), label: "", url: "", isNew: true });
   };
 
   const startEdit = (link: CourseLink) => {
-    setDraftError(null);
     setDraft({ ...link, isNew: false });
   };
 
   const cancelDraft = () => {
     setDraft(null);
-    setDraftError(null);
   };
 
   const saveDraft = () => {
     if (!draft) return;
     const label = draft.label.trim();
     const url = draft.url.trim();
-    if (!label) { setDraftError("Name required"); return; }
-    if (!isValidLinkUrl(url)) { setDraftError("Must be a valid http(s) link"); return; }
+    if (!check()) return;
 
     const clean: CourseLink = { id: draft.id, label, url };
     const next = draft.isNew
@@ -117,7 +121,6 @@ const CourseInfoPanel: React.FC<Props> = ({ activeTab, assignments }) => {
       : links.map((l) => (l.id === draft.id ? clean : l));
     commitLinks(next);
     setDraft(null);
-    setDraftError(null);
   };
 
   const removeLink = (id: string) => {
@@ -165,27 +168,35 @@ const CourseInfoPanel: React.FC<Props> = ({ activeTab, assignments }) => {
   // The inline edit form, shared by "edit existing" and "add new".
   const renderEditRow = () => draft && (
     <div className="cip-table-row cip-row-editing" role="row">
-      <input
-        role="cell"
-        type="text"
-        className="cip-input"
-        placeholder="Name (e.g. Moodle)"
-        maxLength={100}
-        autoFocus
-        value={draft.label}
-        onChange={(e) => setDraft({ ...draft, label: e.target.value })}
-        onKeyDown={(e) => { if (e.key === "Enter") saveDraft(); if (e.key === "Escape") cancelDraft(); }}
-      />
-      <input
-        role="cell"
-        type="url"
-        className="cip-input"
-        placeholder="https://…"
-        maxLength={2000}
-        value={draft.url}
-        onChange={(e) => setDraft({ ...draft, url: e.target.value })}
-        onKeyDown={(e) => { if (e.key === "Enter") saveDraft(); if (e.key === "Escape") cancelDraft(); }}
-      />
+      <span role="cell" className="cip-field is-name" data-nudge>
+        <input
+          {...fieldProps("cip-link-name", errorOf("cip-link-name"))}
+          type="text"
+          className="cip-input"
+          placeholder="Name (e.g. Moodle)"
+          maxLength={100}
+          autoFocus
+          value={draft.label}
+          onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+          onKeyDown={(e) => { if (e.key === "Enter") saveDraft(); if (e.key === "Escape") cancelDraft(); }}
+        />
+        <FieldError id="cip-link-name" error={errorOf("cip-link-name")} />
+      </span>
+      <span role="cell" className="cip-field is-url" data-nudge>
+        <input
+          {...fieldProps("cip-link-url", errorOf("cip-link-url"))}
+          type="text"
+          inputMode="url"
+          onBlur={() => draft.url.trim() && show("cip-link-url")}
+          className="cip-input"
+          placeholder="https://…"
+          maxLength={2000}
+          value={draft.url}
+          onChange={(e) => setDraft({ ...draft, url: e.target.value })}
+          onKeyDown={(e) => { if (e.key === "Enter") saveDraft(); if (e.key === "Escape") cancelDraft(); }}
+        />
+        <FieldError id="cip-link-url" error={errorOf("cip-link-url")} />
+      </span>
       <span role="cell" className="cip-col-actions">
         <button
           type="button"
@@ -206,7 +217,6 @@ const CourseInfoPanel: React.FC<Props> = ({ activeTab, assignments }) => {
           <X size={14} />
         </button>
       </span>
-      {draftError && <div className="cip-row-error">{draftError}</div>}
     </div>
   );
 

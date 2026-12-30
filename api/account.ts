@@ -1,12 +1,30 @@
-// Account deletion (Vercel function).
+// The whole account (Vercel function).
+//   POST   /api/account  → { signedOut: true }   signs out every device
 //   DELETE /api/account  → { deleted: true }
 //
-// Deletes the caller's data, then their Firebase Auth user. Needs a sign-in
+// DELETE deletes the caller's data, then their Firebase Auth user. Needs a sign-in
 // from the last few minutes (the client re-authenticates first); an older
 // token gets 401 { reauth: true }.
 import { getAuth } from "firebase-admin/auth";
 import { authenticate, db, json } from "../server/firebaseAdmin.js";
 import { deleteUserData, signedInRecently } from "../server/userData.js";
+
+// Ends every session. Other devices notice when their token next refreshes,
+// within the hour; this app's own API refuses them at once.
+export async function POST(request: Request): Promise<Response> {
+  const auth = await authenticate(request);
+  if (auth instanceof Response) return auth;
+  const uid = auth.user.uid;
+  try {
+    await getAuth().revokeRefreshTokens(uid);
+    // A lost phone shouldn't keep getting this account's reminders.
+    await db().recursiveDelete(db().collection(`users/${uid}/pushSubs`));
+  } catch (err) {
+    console.error("Account: sign out everywhere failed", err instanceof Error ? err.name : "unknown");
+    return json(500, { error: "Couldn't sign out your devices. Try again." });
+  }
+  return json(200, { signedOut: true });
+}
 
 export async function DELETE(request: Request): Promise<Response> {
   const auth = await authenticate(request);

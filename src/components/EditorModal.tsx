@@ -28,7 +28,9 @@ interface Props {
   isEdit: boolean;
   // Name of the item, for "Delete “…”?".
   itemName?: string;
-  canSave: boolean;
+  // False only when there's nothing to save to. A field that's wrong doesn't
+  // disable Save: pressing it says which one, and why.
+  canSave?: boolean;
   saving?: boolean;
   onSave: () => void;
   // Omit to hide Delete. Resolves once it's deleted; the dialog then closes.
@@ -51,7 +53,7 @@ const EditorModal: React.FC<Props> = ({
   noun,
   isEdit,
   itemName,
-  canSave,
+  canSave = true,
   saving = false,
   onSave,
   onDelete,
@@ -69,6 +71,20 @@ const EditorModal: React.FC<Props> = ({
   const slide = reduceMotion ? 0 : SLIDE;
   const transition = { duration: reduceMotion ? 0.12 : 0.26, ease: [0.22, 1, 0.36, 1] as const };
 
+  // On a phone the form can be longer than the dialog. The notes page takes what
+  // shows of it, so the dialog keeps its height as the two trade places.
+  const pagesRef = useRef<HTMLDivElement>(null);
+  const openNotes = () => {
+    const pages = pagesRef.current;
+    const dialog = pages?.closest(".app-modal");
+    if (pages && dialog) {
+      const hidden = dialog.scrollHeight - dialog.clientHeight;
+      // An open keyboard squeezes the dialog, so that isn't its height.
+      if ("keyboard" in document.documentElement.dataset) pages.style.removeProperty("--notes-height");
+      else pages.style.setProperty("--notes-height", `${pages.offsetHeight - hidden}px`);
+    }
+    setNotesOpen(true);
+  };
   const back = () => setNotesOpen(false);
   // Stable: Modal re-runs its focus handling whenever onClose changes.
   const close = useCallback(() => {
@@ -118,7 +134,7 @@ const EditorModal: React.FC<Props> = ({
           )
         }
       >
-        <div className={`modal-pages${notesOpen ? " is-notes" : ""}`}>
+        <div ref={pagesRef} className={`modal-pages${notesOpen ? " is-notes" : ""}`}>
           <motion.div
             className="modal-main-page"
             inert={notesOpen}
@@ -157,25 +173,27 @@ const EditorModal: React.FC<Props> = ({
                   onChange={onNotesChange}
                   links={noteLinks}
                   onSave={onSave}
-                  onExpand={() => setNotesOpen(true)}
+                  onExpand={() => openNotes()}
                 />
               </div>
             </div>
           </motion.div>
-          <AnimatePresence initial={false}>
-            {notesOpen && (
-              <motion.div
-                key="notes"
-                className="modal-notes-page"
-                initial={{ x: slide, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                exit={{ x: slide, opacity: 0 }}
-                transition={transition}
-              >
-                <NotesEditor page placeholder="Write anything" value={notes} onChange={onNotesChange} links={noteLinks} onSave={back} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <div className="modal-notes-frame">
+            <AnimatePresence initial={false}>
+              {notesOpen && (
+                <motion.div
+                  key="notes"
+                  className="modal-notes-page"
+                  initial={{ x: slide, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  exit={{ x: slide, opacity: 0 }}
+                  transition={transition}
+                >
+                  <NotesEditor page placeholder="Write anything" value={notes} onChange={onNotesChange} links={noteLinks} onSave={back} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </Modal>
       {isEdit && onDelete && (

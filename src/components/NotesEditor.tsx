@@ -8,11 +8,13 @@ import { Color } from "@tiptap/extension-color";
 import { Highlight } from "@tiptap/extension-highlight";
 import { TextAlign } from "@tiptap/extension-text-align";
 import { Placeholder } from "@tiptap/extensions";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
 import Mention from "@tiptap/extension-mention";
 import { Maximize2, X } from "lucide-react";
 import NotesToolbar from "./NotesEditor/NotesToolbar";
+import { BlockDirection } from "./NotesEditor/blockDirection";
 import { makeMentionSuggestion } from "./NotesEditor/mentionSuggestion";
-import { sanitize } from "../utility/notesEditorDom";
+import { cleanPaste, loadNotes, sanitize } from "../utility/notesEditorDom";
 import "../css/NotesEditor.css";
 
 // A course link the user can @-mention into the notes.
@@ -54,7 +56,7 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
   };
   // Tracks the last sanitized HTML we emitted, so an external `value` echoing
   // our own change back doesn't trigger a setContent (which would reset caret).
-  const lastEmittedRef = useRef<string | null>(null);
+  const lastEmittedRef = useRef<string | null>(value);
   // Bumped on every editor transaction to re-render the toolbar's active state.
   const [, setTick] = useState(0);
 
@@ -71,7 +73,7 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
   const extensions = useMemo(() => {
     const base: Extensions = [
       StarterKit.configure({
-        heading: { levels: [1, 2] },
+        heading: { levels: [1, 2, 3] },
         link: {
           openOnClick: true,
           autolink: true,
@@ -83,6 +85,9 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
       Color,
       Highlight.configure({ multicolor: true }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      BlockDirection,
       Placeholder.configure({ placeholder }),
     ];
     if (hasMentions) {
@@ -103,11 +108,8 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
   const editor = useEditor(
     {
       extensions,
-      // Registers the `dir` attribute on all nodes (default ltr = the app's
-      // base direction); setTextDirection('rtl') then flips a block — including
-      // its list markers, which follow the inline-start edge.
-      textDirection: "ltr",
-      content: sanitize(value),
+      content: loadNotes(value),
+      editorProps: { transformPastedHTML: cleanPaste },
       onUpdate: ({ editor }) => {
         const html = sanitize(editor.getHTML());
         lastEmittedRef.current = html;
@@ -123,8 +125,10 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     if (value === lastEmittedRef.current) return;
-    if (sanitize(editor.getHTML()) === sanitize(value)) return;
-    editor.commands.setContent(sanitize(value), { emitUpdate: false });
+    const next = loadNotes(value);
+    if (sanitize(editor.getHTML()) === next) return;
+    // Not a step to undo: undoing it would empty the notes.
+    editor.chain().setMeta("addToHistory", false).setContent(next, { emitUpdate: false }).run();
     lastEmittedRef.current = value;
   }, [value, editor]);
 

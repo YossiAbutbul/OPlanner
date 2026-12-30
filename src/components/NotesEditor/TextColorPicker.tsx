@@ -1,10 +1,11 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Type } from "lucide-react";
+import { usePopover } from "../../hooks/usePopover";
 
 // Preset text colors. "default" resets to the editor's base color (unsetColor).
 const TEXT_COLORS: { label: string; value: string; swatch: string }[] = [
-  { label: "Default", value: "default", swatch: "#1a1a1a" },
+  { label: "Default", value: "default", swatch: "var(--label)" },
   { label: "Gray", value: "#868e96", swatch: "#868e96" },
   { label: "Red", value: "#e03131", swatch: "#e03131" },
   { label: "Orange", value: "#f08c00", swatch: "#f08c00" },
@@ -27,40 +28,15 @@ interface Props {
 }
 
 const TextColorPicker: React.FC<Props> = ({ value, onPick }) => {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const { open, setOpen, pos, wrapRef, popRef } = usePopover(200, (rect) => ({
+    left: Math.max(8, Math.min(rect.left, window.innerWidth - 216)),
+  }));
   const [hex, setHex] = useState("");
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
 
   // Seed the hex field from the active color whenever the popup opens.
   useEffect(() => {
     if (open) setHex(value ?? "");
   }, [open, value]);
-
-  useLayoutEffect(() => {
-    if (!open || !wrapRef.current) return;
-    const r = wrapRef.current.getBoundingClientRect();
-    setPos({ top: r.bottom + 4, left: r.left });
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (wrapRef.current?.contains(t) || popRef.current?.contains(t)) return;
-      setOpen(false);
-    };
-    const onReflow = () => setOpen(false);
-    document.addEventListener("mousedown", onDown, true);
-    window.addEventListener("resize", onReflow);
-    window.addEventListener("scroll", onReflow, true);
-    return () => {
-      document.removeEventListener("mousedown", onDown, true);
-      window.removeEventListener("resize", onReflow);
-      window.removeEventListener("scroll", onReflow, true);
-    };
-  }, [open]);
 
   const apply = (color: string) => {
     onPick(color);
@@ -86,12 +62,12 @@ const TextColorPicker: React.FC<Props> = ({ value, onPick }) => {
         onClick={() => setOpen((v) => !v)}
       >
         <Type size={14} strokeWidth={2.5} />
-        <span className="ne-tc-bar" style={{ background: value ?? "#1a1a1a" }} />
+        <span className="ne-tc-bar" style={{ background: value ?? "currentColor" }} />
       </button>
       {open &&
         pos &&
         createPortal(
-          <div ref={popRef} className="ne-tc-pop" style={{ top: pos.top, left: pos.left }}>
+          <div ref={popRef} className="ne-tc-pop" style={pos}>
             <div className="ne-tc-label">Text color</div>
             <div className="ne-tc-grid">
               {TEXT_COLORS.map((c) => {

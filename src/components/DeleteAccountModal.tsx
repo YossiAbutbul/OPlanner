@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import Modal from "./Modal";
+import FieldLabel, { fieldProps, NoteOrError } from "./FieldLabel";
 import { deleteAccount, resumePendingDeletion, usesPassword } from "../services/account";
 
 interface Props {
@@ -110,23 +111,23 @@ const DeleteAccountModal: React.FC<Props> = ({ isOpen, email, onClose, resume = 
         />
         {needsPassword ? (
           <>
-            <label htmlFor="delete-account-password">Password</label>
+            <FieldLabel htmlFor="delete-account-password" error={error ?? undefined}>Password</FieldLabel>
             <input
-              id="delete-account-password"
+              {...fieldProps("delete-account-password", error ?? undefined)}
               type="password"
               autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError(null);
+              }}
               disabled={busy}
             />
           </>
         ) : (
-          <p className="delete-account-hint">If you signed in a while ago, Google will ask you to sign in again first.</p>
-        )}
-        {error && (
-          <p className="delete-account-error" role="alert">
-            {error}
-          </p>
+          <NoteOrError error={error}>
+            <p className="delete-account-hint">If you signed in a while ago, Google will ask you to sign in again first.</p>
+          </NoteOrError>
         )}
       </form>
     </Modal>

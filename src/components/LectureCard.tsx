@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Check, Link2, Play } from "lucide-react";
+import { Check, Ellipsis, Link2, Play } from "lucide-react";
 import CustomSelect from "./CustomSelect";
 import { useCourseMeta } from "../hooks/useCourseMeta";
 import {
@@ -57,6 +57,19 @@ const LectureCard: React.FC<Props> = ({ activeTab, lectures, finalDate, onSave, 
   const { next } = p;
   const url = next?.recordingUrl || meta.recordingsUrl;
   const pace = paceText(p.left, finalDate);
+  const place = needsPlacing(lectures) && {
+    label: "How far have you watched?",
+    value: "",
+    onChange: (v: string) => { if (v) onSave(placeAt(lectures, Number(v))); },
+    options: [
+      { value: "0", label: "None yet" },
+      ...lectures.map((t, i) => ({
+        value: String(i + 1),
+        // Isolated, so a Hebrew name doesn't trade places with the date.
+        label: `${i + 1}. \u2068${t.name}\u2069, ${shortDate(t.dueDate)}`,
+      })),
+    ],
+  };
 
   return (
     <section className="lec-card" aria-label="Lectures">
@@ -113,6 +126,12 @@ const LectureCard: React.FC<Props> = ({ activeTab, lectures, finalDate, onSave, 
             Mark watched
           </button>
         )}
+        {/* Where the card is narrow, the question below waits behind this. */}
+        {place && (
+          <div className="lec-place-menu">
+            <CustomSelect {...place} icon={<Ellipsis size={18} aria-hidden="true" />} />
+          </div>
+        )}
       </div>
 
       <div className="lec-progress">
@@ -146,23 +165,11 @@ const LectureCard: React.FC<Props> = ({ activeTab, lectures, finalDate, onSave, 
         </p>
       </div>
 
-      {needsPlacing(lectures) && (
+      {place && (
         <div className="lec-place">
-          <label htmlFor="lec-place">How far have you watched?</label>
+          <label htmlFor="lec-place">{place.label}</label>
           <div className="lec-place-select">
-            <CustomSelect
-              id="lec-place"
-              value=""
-              onChange={(v) => onSave(placeAt(lectures, Number(v)))}
-              options={[
-                { value: "", label: "Choose a lecture" },
-                { value: "0", label: "None yet" },
-                ...lectures.map((t, i) => ({
-                  value: String(i + 1),
-                  label: `${i + 1}. ${t.name}, ${shortDate(t.dueDate)}`,
-                })),
-              ]}
-            />
+            <CustomSelect {...place} id="lec-place" placeholder="Choose a lecture" />
           </div>
         </div>
       )}

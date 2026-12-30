@@ -13,6 +13,9 @@ export const deleteUserData = async (db: Firestore, uid: string): Promise<void> 
   // The Assistant's saved replies (agentReplyCache/{uid}/replies/...).
   await db.recursiveDelete(db.doc(`agentReplyCache/${uid}`));
   await Promise.all(SIDE_COLLECTIONS.map((c) => db.doc(`${c}/${uid}`).delete()));
+  // Passkeys are keyed by their own id, not the uid.
+  const passkeys = await db.collection("passkeys").where("uid", "==", uid).get();
+  await Promise.all(passkeys.docs.map((d) => d.ref.delete()));
 };
 
 // Every uid that has data anywhere. listDocuments also returns ids whose doc
@@ -21,7 +24,8 @@ export const uidsWithData = async (db: Firestore): Promise<string[]> => {
   const lists = await Promise.all(
     ["users", "agentReplyCache", ...SIDE_COLLECTIONS].map((c) => db.collection(c).listDocuments())
   );
-  return [...new Set(lists.flat().map((ref) => ref.id))].sort();
+  const passkeys = await db.collection("passkeys").select("uid").get();
+  return [...new Set([...lists.flat().map((ref) => ref.id), ...passkeys.docs.map((d) => String(d.get("uid")))])].sort();
 };
 
 export const chunk = <T>(items: T[], size: number): T[][] => {

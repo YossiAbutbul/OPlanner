@@ -668,53 +668,6 @@
   background: var(--danger-tint);
 }
 
-/* ===== Exam row modal fields - label above a full-width input ===== */
-.exam-row-field {
-  display: block;
-  margin-bottom: 1.1rem;
-}
-
-.exam-row-field:last-child {
-  margin-bottom: 0;
-}
-
-.exam-row-field > span {
-  display: block;
-  margin-bottom: 0.4rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--label);
-}
-
-.exam-row-field em {
-  color: var(--label-4);
-  font-style: normal;
-  font-weight: 500;
-}
-
-/* Every input identical to the exam-name field. */
-.exam-row-field input {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  height: 40px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  font-family: inherit;
-  font-size: var(--text-base);
-  color: var(--label);
-}
-
-.exam-row-field input::placeholder {
-  color: var(--label-4);
-}
-
-.exam-row-field input:focus {
-  outline: none;
-}
-
 .ep-label-empty {
   color: var(--label-3);
 }

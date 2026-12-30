@@ -1,14 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import "../css/Sidebar.css";
-import { useAuth } from "../context/AuthContext";
+import { UnsyncedChangesError, useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { Settings, CalendarPlus, LogOut, Download, Timer, Bell, BellRing, PartyPopper, Sun, Moon, LayoutGrid, MoreVertical, Pencil, Trash2, RefreshCw, Link2, Link2Off, ArrowUpRight, Check, WifiOff } from "lucide-react";
+import { Settings, CalendarPlus, LogOut, Timer, BellRing, LayoutGrid, MoreVertical, Pencil, Trash2, RefreshCw, Link2, Link2Off, ArrowUpRight, Check, WifiOff } from "lucide-react";
 import { useUpdate } from "../context/UpdateContext";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useConfettiPref } from "../hooks/useConfettiPref";
-import { useThemePref } from "../hooks/useThemePref";
-import type { ThemePref } from "../utility/theme";
 import { SPRING_SNAPPY } from "../utility/motion";
 
 // Feature flag — the Focus / Pomodoro tab is temporarily hidden from the
@@ -17,9 +14,9 @@ import { SPRING_SNAPPY } from "../utility/motion";
 const FOCUS_TAB_ENABLED = false;
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
 import InstallHelpModal from "./InstallHelpModal";
-import ReminderSettingsModal from "./ReminderSettingsModal";
+import SettingsModal, { type SettingsSection } from "./SettingsModal";
 import DeleteAccountModal from "./DeleteAccountModal";
-import { hasPendingDeletion } from "../services/account";
+import { hasPendingDeletion, takePendingPasskey } from "../services/account";
 import { deleteCourse, renameCourse } from "../utility/initializeDatabase";
 import { CourseInfo } from "../App";
 import { courseColor } from "../utility/courseColor";
@@ -124,10 +121,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   };
   const { canInstall, installed, promptInstall } = useInstallPrompt();
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
-  const [confettiOn, setConfettiOn] = useConfettiPref();
-  const [themePref, setThemePref] = useThemePref();
   const reduceMotion = useReducedMotion();
-  const [reminderOpen, setReminderOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" && window.matchMedia("(max-width: 1024px)").matches
@@ -143,6 +137,26 @@ const Sidebar: React.FC<SidebarProps> = ({
   useEffect(() => {
     if (!settingsOpen) setUpdateNote(null);
   }, [settingsOpen]);
+  // The settings window; the menu above it holds only quick actions.
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [prefsSection, setPrefsSection] = useState<SettingsSection | null>(null);
+  const openSettings = (section: SettingsSection | null) => {
+    setSettingsOpen(false);
+    setPrefsSection(section);
+    setPrefsOpen(true);
+    onCloseMobile();
+  };
+  const install = async () => {
+    setPrefsOpen(false);
+    // The browser's own prompt when it offers one; otherwise instructions
+    // (Safari, Firefox, or a prompt dismissed earlier).
+    if (!canInstall) {
+      setInstallHelpOpen(true);
+      return;
+    }
+    if ((await promptInstall()) === "accepted")
+      toast.success("OPlanner installed", { description: "Open it from your home screen or dock." });
+  };
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   // Back from the sign-in a deletion asked for: reopen it to finish.
   const [resumeDelete, setResumeDelete] = useState(false);
@@ -150,6 +164,11 @@ const Sidebar: React.FC<SidebarProps> = ({
     if (user && hasPendingDeletion(user.uid)) {
       setResumeDelete(true);
       setDeleteAccountOpen(true);
+    }
+    // Same for adding a passkey.
+    if (user && takePendingPasskey(user.uid)) {
+      setPrefsSection("security");
+      setPrefsOpen(true);
     }
   }, [user]);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -163,6 +182,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [dragOver, setDragOver] = useState<{ name: string; pos: "before" | "after" } | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  // Offline changes that signing out would lose.
+  const [unsynced, setUnsynced] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [linking, setLinking] = useState<string | null>(null);
 
@@ -541,80 +562,11 @@ const Sidebar: React.FC<SidebarProps> = ({
               <BellRing size={15} />
               <span>All reminders</span>
             </button>
-            <button
-              onClick={() => {
-                setSettingsOpen(false);
-                setReminderOpen(true);
-              }}
-            >
-              <Bell size={15} />
-              <span>Reminder settings</span>
-            </button>
             <div className="settings-menu-divider" role="separator" />
-            <button
-              role="menuitemcheckbox"
-              aria-checked={confettiOn}
-              onClick={() => setConfettiOn(!confettiOn)}
-              title={confettiOn ? "Disable confetti on task complete" : "Enable confetti on task complete"}
-            >
-              <PartyPopper size={15} />
-              <span>Confetti</span>
-              {/* A switch reads as on/off at a glance, like iOS settings. */}
-              <span className={`settings-switch ${confettiOn ? "on" : ""}`} aria-hidden />
+            <button onClick={() => openSettings(null)}>
+              <Settings size={15} />
+              <span>Settings</span>
             </button>
-            <div className="settings-appearance">
-              <span className="settings-appearance-label">Appearance</span>
-              <div className="settings-seg" role="radiogroup" aria-label="Appearance">
-                {([
-                  ["light", "Light", Sun],
-                  ["dark", "Dark", Moon],
-                ] as [ThemePref, string, typeof Sun][]).map(([value, label, Icon]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={themePref === value}
-                    className={`settings-seg-btn ${themePref === value ? "active" : ""}`}
-                    onClick={() => setThemePref(value)}
-                    title={label}
-                  >
-                    {themePref === value && (
-                      <motion.span
-                        layoutId="settings-seg-thumb"
-                        className="settings-seg-thumb"
-                        transition={SPRING_SNAPPY}
-                      />
-                    )}
-                    <Icon size={13} />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            {!installed && (
-              <button
-                onClick={async () => {
-                  setSettingsOpen(false);
-                  // If the browser fired beforeinstallprompt, use it
-                  // directly. Otherwise fall back to the help modal
-                  // (iOS Safari, macOS Safari, Firefox, or Chrome users
-                  // who dismissed the native banner earlier).
-                  if (canInstall) {
-                    const outcome = await promptInstall();
-                    if (outcome === "accepted")
-                      toast.success("OPlanner installed", {
-                        description: "Open it from your home screen or dock.",
-                      });
-                  } else {
-                    setInstallHelpOpen(true);
-                  }
-                }}
-              >
-                <Download size={15} />
-                <span>Install OPlanner</span>
-              </button>
-            )}
-            <div className="settings-menu-divider"></div>
             <button
               onClick={() => void onCheckForUpdates()}
               disabled={checkingUpdate}
@@ -660,6 +612,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <button
               onClick={() => {
                 setSettingsOpen(false);
+                setUnsynced(false);
                 setConfirmSignOut(true);
                 onCloseMobile();
               }}
@@ -667,17 +620,6 @@ const Sidebar: React.FC<SidebarProps> = ({
             >
               <LogOut size={15} />
               <span>Sign out</span>
-            </button>
-            <button
-              onClick={() => {
-                setSettingsOpen(false);
-                setDeleteAccountOpen(true);
-                onCloseMobile();
-              }}
-              className="danger"
-            >
-              <Trash2 size={15} />
-              <span>Delete account</span>
             </button>
           </motion.div>
         )}
@@ -772,6 +714,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             currentName={editing}
             currentColor={courseColor(editing, explicit)}
             hasExplicitColor={!!explicit}
+            taken={courses.filter((co) => co.name !== editing).map((co) => co.name)}
             onClose={() => setEditing(null)}
             onSave={handleEditSave}
           />
@@ -817,14 +760,15 @@ const Sidebar: React.FC<SidebarProps> = ({
             </button>
             <button
               type="button"
-              className="app-modal-btn-primary"
+              className={unsynced ? "app-modal-btn-danger" : "app-modal-btn-primary"}
               onClick={async () => {
                 setSigningOut(true);
                 try {
-                  await logout();
-                } finally {
+                  await logout(unsynced);
+                } catch (e) {
                   setSigningOut(false);
-                  setConfirmSignOut(false);
+                  if (e instanceof UnsyncedChangesError) setUnsynced(true);
+                  else toast.error("Couldn't sign out. Try again.");
                 }
               }}
               disabled={signingOut}
@@ -834,6 +778,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                   <span className="delete-modal-spinner" />
                   Signing out…
                 </span>
+              ) : unsynced ? (
+                "Sign out anyway"
               ) : (
                 "Sign out"
               )}
@@ -841,7 +787,11 @@ const Sidebar: React.FC<SidebarProps> = ({
           </>
         }
       >
-        <p>Are you sure you want to sign out? Your data will be saved before signing out.</p>
+        <p>
+          {unsynced
+            ? "Some changes haven't been saved to your account yet. Connect to the internet and try again, or sign out and lose them."
+            : "Your changes stay in your account. This device's copy is removed."}
+        </p>
       </Modal>
 
       {user?.email && (
@@ -860,9 +810,18 @@ const Sidebar: React.FC<SidebarProps> = ({
         isOpen={installHelpOpen}
         onClose={() => setInstallHelpOpen(false)}
       />
-      <ReminderSettingsModal
-        isOpen={reminderOpen}
-        onClose={() => setReminderOpen(false)}
+      <SettingsModal
+        isOpen={prefsOpen}
+        onClose={() => setPrefsOpen(false)}
+        name={user?.displayName || "User"}
+        email={user?.email ?? null}
+        photo={user?.photoURL}
+        openOn={prefsSection}
+        onInstall={installed ? undefined : () => void install()}
+        onDeleteAccount={() => {
+          setPrefsOpen(false);
+          setDeleteAccountOpen(true);
+        }}
       />
     </aside>
   );

@@ -453,6 +453,7 @@ const GradesPanel: React.FC<Props> = ({ activeTab, tasks }) => {
 
                   <input
                     className="gp-name"
+                    dir="auto"
                     type="text"
                     value={item.label}
                     maxLength={MAX_GRADE_LABEL_LEN}

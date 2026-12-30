@@ -1,7 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Eye, EyeOff, Mail } from "lucide-react";
+import { Eye, EyeOff, Fingerprint, Mail } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import FieldLabel, { fieldProps } from "./FieldLabel";
+import { useFieldErrors } from "../hooks/useFieldErrors";
+import { passkeysSupported } from "../services/passkeys";
 import "../css/AuthModal.css";
 
 type Mode = "signin" | "signup" | "reset";
@@ -10,6 +13,16 @@ const SUBMIT: Record<Mode, string> = {
   signin: "Sign in",
   signup: "Create account",
   reset: "Send reset email",
+};
+
+// Sign-in failures that are about one field, said beside that field.
+const FIELD_OF: Record<string, ["email" | "password", string]> = {
+  "auth/invalid-email": ["email", "Check the address"],
+  "auth/email-already-in-use": ["email", "Already registered. Sign in"],
+  "auth/user-not-found": ["password", "Wrong email or password"],
+  "auth/invalid-credential": ["password", "Wrong email or password"],
+  "auth/wrong-password": ["password", "Wrong email or password"],
+  "auth/weak-password": ["password", "Too easy to guess"],
 };
 
 const GoogleMark = () => (
@@ -24,7 +37,7 @@ const GoogleMark = () => (
 // Sign in right on the landing page: Google first, email one tap away and
 // expanding in place, so there's no popup between the visitor and the app.
 const AuthPanel: React.FC = () => {
-  const { signIn, signInEmail, signUpEmail, resetPassword } = useAuth();
+  const { signIn, signInEmail, signUpEmail, resetPassword, signInPasskey } = useAuth();
   const reduceMotion = useReducedMotion();
   const [emailOpen, setEmailOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("signin");
@@ -34,8 +47,29 @@ const AuthPanel: React.FC = () => {
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // The last answer about a field; typing in it clears it.
+  const [refused, setRefused] = useState<["email" | "password", string] | null>(null);
+  // The landing page has two of these panels, so each names its own fields.
+  const uid = useId();
+  const emailId = `${uid}email`;
+  const passwordId = `${uid}password`;
   const [busy, setBusy] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
+
+  const refusedOf = (field: "email" | "password") => refused?.[0] === field && refused[1];
+  const { errorOf, show, check } = useFieldErrors(
+    {
+      [emailId]: !email.trim()
+        ? "Enter your email"
+        : !/^\S+@\S+\.\S+$/.test(email.trim())
+          ? "Check the address"
+          : refusedOf("email"),
+      [passwordId]:
+        mode !== "reset" &&
+        (!password ? "Enter your password" : mode === "signup" && password.length < 6 ? "At least 6 characters" : refusedOf("password")),
+    },
+    `${mode}${emailOpen}`
+  );
 
   useEffect(() => {
     if (emailOpen) setTimeout(() => emailRef.current?.focus(), 60);
@@ -45,15 +79,16 @@ const AuthPanel: React.FC = () => {
     setMode(m);
     setError(null);
     setInfo(null);
+    setRefused(null);
     setShowPassword(false);
   };
 
-  const handleGoogle = async () => {
+  const signInWith = async (method: () => Promise<void>) => {
     setError(null);
     setInfo(null);
     setBusy(true);
     try {
-      await signIn();
+      await method();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign-in failed");
     } finally {
@@ -63,8 +98,12 @@ const AuthPanel: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setError(null);
     setInfo(null);
+    // A refused password can be sent again: it may be the email that changed.
+    if (!refused && !check()) return;
+    setRefused(null);
     setBusy(true);
     try {
       if (mode === "signin") await signInEmail(email, password);
@@ -74,7 +113,11 @@ const AuthPanel: React.FC = () => {
         setInfo("Password reset email sent. Check your inbox, and your spam folder just in case.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      const about = FIELD_OF[((err as Error)?.cause as { code?: string })?.code ?? ""];
+      if (about && (about[0] === "email" || mode !== "reset")) {
+        setRefused(about);
+        show(about[0] === "email" ? emailId : passwordId);
+      } else setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setBusy(false);
     }
@@ -91,10 +134,22 @@ const AuthPanel: React.FC = () => {
 
   return (
     <div className="lp-auth">
-      <button type="button" className="auth-google lp-google" onClick={handleGoogle} disabled={busy}>
+      <button type="button" className="auth-google lp-google" onClick={() => void signInWith(signIn)} disabled={busy}>
         <GoogleMark />
         Continue with Google
       </button>
+
+      {passkeysSupported() && (
+        <button
+          type="button"
+          className="lp-email-btn"
+          onClick={() => void signInWith(signInPasskey)}
+          disabled={busy}
+        >
+          <Fingerprint size={17} aria-hidden />
+          Sign in with a passkey
+        </button>
+      )}
 
       <AnimatePresence initial={false} mode="popLayout">
         {!emailOpen ? (
@@ -138,7 +193,7 @@ const AuthPanel: React.FC = () => {
             )}
             {mode === "reset" && <p className="lp-reset-note">We'll email you a link to reset your password.</p>}
 
-            <form className="auth-form" onSubmit={handleSubmit}>
+            <form className="auth-form" onSubmit={handleSubmit} noValidate>
               {mode === "signup" && (
                 <label className="auth-field">
                   <span>Name</span>
@@ -152,29 +207,35 @@ const AuthPanel: React.FC = () => {
                 </label>
               )}
 
-              <label className="auth-field">
-                <span>Email</span>
+              <div className="auth-field">
+                <FieldLabel htmlFor={emailId} error={errorOf(emailId)}>Email</FieldLabel>
                 <input
+                  {...fieldProps(emailId, errorOf(emailId))}
                   ref={emailRef}
                   type="email"
-                  required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setRefused(null);
+                  }}
+                  onBlur={() => email.trim() && show(emailId)}
                   placeholder="you@university.edu"
                   autoComplete="email"
                 />
-              </label>
+              </div>
 
               {mode !== "reset" && (
-                <label className="auth-field">
-                  <span>Password</span>
-                  <span className="auth-password-wrap">
+                <div className="auth-field">
+                  <FieldLabel htmlFor={passwordId} error={errorOf(passwordId)}>Password</FieldLabel>
+                  <span className="auth-password-wrap" data-nudge>
                     <input
+                      {...fieldProps(passwordId, errorOf(passwordId))}
                       type={showPassword ? "text" : "password"}
-                      required
-                      minLength={6}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setRefused(null);
+                      }}
                       placeholder={mode === "signup" ? "At least 6 characters" : ""}
                       autoComplete={mode === "signin" ? "current-password" : "new-password"}
                     />
@@ -188,7 +249,7 @@ const AuthPanel: React.FC = () => {
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </span>
-                </label>
+                </div>
               )}
 
               {mode === "signin" && (
@@ -199,24 +260,14 @@ const AuthPanel: React.FC = () => {
 
               <AnimatePresence>
                 {error && (
-                  <motion.p
-                    className="auth-error"
-                    initial={reduceMotion ? false : { opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduceMotion ? undefined : { opacity: 0 }}
-                  >
-                    {error}
-                  </motion.p>
+                  <motion.div key="error" style={{ overflow: "hidden" }} {...reveal}>
+                    <p className="auth-error" role="alert">{error}</p>
+                  </motion.div>
                 )}
                 {info && (
-                  <motion.p
-                    className="auth-info"
-                    initial={reduceMotion ? false : { opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduceMotion ? undefined : { opacity: 0 }}
-                  >
-                    {info}
-                  </motion.p>
+                  <motion.div key="info" style={{ overflow: "hidden" }} {...reveal}>
+                    <p className="auth-info" role="status">{info}</p>
+                  </motion.div>
                 )}
               </AnimatePresence>
 

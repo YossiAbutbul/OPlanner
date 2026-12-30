@@ -2,7 +2,9 @@ import React, { useState } from "react";
 import { CalendarDays } from "lucide-react";
 import Modal from "./Modal";
 import DatePicker from "./DatePicker";
+import FieldLabel, { fieldProps } from "./FieldLabel";
 import Reveal from "./Reveal";
+import { useFieldErrors } from "../hooks/useFieldErrors";
 import { Stepper } from "./ExamSetupModal";
 import { isValidLinkUrl } from "../services/courseMeta";
 import { MAX_LECTURES_AT_ONCE, planLectures, shortDate } from "../utility/lectures";
@@ -35,7 +37,9 @@ const LectureSetupModal: React.FC<Props> = ({ onClose, startNumber, recordingsUr
   const given = draft.filter((l) => l.dueDate < today).length;
   const seen = Math.min(watched, given);
   const plan = draft.map((l, i) => (i < seen ? { ...l, status: "COMPLETED" } : l));
-  const badUrl = !!url.trim() && !isValidLinkUrl(url.trim());
+  const { errorOf, show, check } = useFieldErrors({
+    "lec-url": !!url.trim() && !isValidLinkUrl(url.trim()) && "Start with https://",
+  });
 
   const toggleDay = (d: number) => {
     const next = weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d];
@@ -53,8 +57,8 @@ const LectureSetupModal: React.FC<Props> = ({ onClose, startNumber, recordingsUr
           <button
             type="button"
             className="app-modal-btn-primary"
-            disabled={!plan.length || badUrl}
-            onClick={() => onCreate(plan, url.trim())}
+            disabled={!plan.length}
+            onClick={() => check() && onCreate(plan, url.trim())}
           >
             Add {plan.length} {plan.length === 1 ? "lecture" : "lectures"}
           </button>
@@ -104,9 +108,10 @@ const LectureSetupModal: React.FC<Props> = ({ onClose, startNumber, recordingsUr
       {/* Once the course has a link, it's changed from the Lectures tab. */}
       {!recordingsUrl && (
         <div className="modal-field">
-          <label htmlFor="lec-url">Recordings link (optional)</label>
+          <FieldLabel htmlFor="lec-url" error={errorOf("lec-url")}>Recordings link (optional)</FieldLabel>
           <input
-            id="lec-url"
+            {...fieldProps("lec-url", errorOf("lec-url"))}
+            onBlur={() => show("lec-url")}
             type="text"
             inputMode="url"
             value={url}
@@ -114,7 +119,6 @@ const LectureSetupModal: React.FC<Props> = ({ onClose, startNumber, recordingsUr
             placeholder="https://…"
             onChange={(e) => setUrl(e.target.value)}
           />
-          {badUrl && <p className="lec-error" role="alert">Must be a valid http(s) link</p>}
         </div>
       )}
     </Modal>

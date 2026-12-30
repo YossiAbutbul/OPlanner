@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -11,12 +11,9 @@ import {
   updateProfile,
   User,
 } from "firebase/auth";
-import { waitForPendingWrites } from "firebase/firestore";
-import { auth, db, googleProvider } from "../firebase";
-import { SELECTION_KEY_PREFIXES } from "../hooks/useSelection";
-
-// Per-account keys that survive sign-out.
-const KEEP_ON_SIGN_OUT = ["oplanner.bootstrapped.", ...SELECTION_KEY_PREFIXES];
+import { auth, googleProvider } from "../firebase";
+import { clearLocalKeys, clearOfflineCopy, clearUnused, flushWrites, touchActivity, wasSignedIn } from "../services/localData";
+import { signInWithPasskey } from "../services/passkeys";
 
 // Firebase Auth SDK persists the session in IndexedDB (browserLocalPersistence)
 // by default. Don't duplicate user PII into localStorage — it widens the XSS
@@ -29,7 +26,16 @@ interface AuthContextValue {
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (email: string, password: string, displayName?: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
-  logout: () => Promise<void>;
+  signInPasskey: () => Promise<void>;
+  // Throws UnsyncedChangesError instead of losing changes made offline,
+  // unless told to discard them.
+  logout: (discardUnsynced?: boolean) => Promise<void>;
+}
+
+export class UnsyncedChangesError extends Error {
+  constructor() {
+    super("Some changes haven't been saved to your account yet.");
+  }
 }
 
 const mapAuthError = (e: unknown): string => {
@@ -68,6 +74,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [loading, setLoading] = useState(auth.currentUser === null);
 
+  const hadUser = useRef(false);
+
+  // Offline with unsaved changes, stay signed in rather than lose them; the
+  // next opening tries again.
+  const signOutIdle = useCallback(async () => {
+    if (await flushWrites()) {
+      await signOut(auth);
+      return;
+    }
+    setUser(auth.currentUser);
+    setLoading(false);
+  }, []);
+
   // Clear any user PII left in localStorage by older builds.
   useEffect(() => {
     try { localStorage.removeItem("oplanner.user"); } catch { /* ignore */ }
@@ -76,11 +95,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     getRedirectResult(auth).catch((e) => console.error("Redirect sign-in error:", e));
     const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
+      if (u) {
+        hadUser.current = true;
+        if (touchActivity().idle) {
+          void signOutIdle();
+          return;
+        }
+        setUser(u);
+        setLoading(false);
+        return;
+      }
+      // Signed out here, in another tab, or from another device: take this
+      // account's data off the device and start from a clean page.
+      if (hadUser.current || wasSignedIn()) clearLocalKeys();
+      if (hadUser.current) {
+        setLoading(true);
+        void clearOfflineCopy().finally(() => window.location.replace(import.meta.env.BASE_URL));
+        return;
+      }
+      void clearUnused();
+      setUser(null);
       setLoading(false);
     });
     return unsub;
-  }, []);
+  }, [signOutIdle]);
+
+  // A tab or installed app left open in the background doesn't reload, so
+  // check again when someone comes back to it.
+  useEffect(() => {
+    if (!user) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && touchActivity().idle) void signOutIdle();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [user, signOutIdle]);
 
   const signIn = useCallback(async () => {
     // Localhost can't use redirect (the auth session would land on
@@ -130,6 +179,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const signInPasskey = useCallback(async () => {
+    try {
+      await signInWithPasskey();
+    } catch (e) {
+      throw new Error(mapAuthError(e), { cause: e });
+    }
+  }, []);
+
   const resetPassword = useCallback(async (email: string) => {
     try {
       await sendPasswordResetEmail(auth, email.trim());
@@ -138,29 +195,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const logout = useCallback(async () => {
-    // Flush any in-flight Firestore writes before tearing down the session.
-    try {
-      await Promise.race([
-        waitForPendingWrites(db),
-        new Promise((resolve) => setTimeout(resolve, 5000)),
-      ]);
-    } catch (e) {
-      console.error("waitForPendingWrites failed:", e);
-    }
+  const logout = useCallback(async (discardUnsynced = false) => {
+    // Signing out deletes this device's copy, so changes that haven't
+    // reached the server would be lost: stop and let the person decide.
+    if (!(await flushWrites()) && !discardUnsynced) throw new UnsyncedChangesError();
     await signOut(auth);
-    // Wipe app data on logout but keep per-uid one-shot flags (bootstrap done)
-    // so re-signing in doesn't replay onboarding, and the last opened year
-    // and semester so the planner reopens where it was.
-    Object.keys(localStorage)
-      .filter((k) => k.startsWith("oplanner."))
-      .filter((k) => !KEEP_ON_SIGN_OUT.some((prefix) => k.startsWith(prefix)))
-      .forEach((k) => localStorage.removeItem(k));
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, signIn, signInEmail, signUpEmail, resetPassword, logout }),
-    [user, loading, signIn, signInEmail, signUpEmail, resetPassword, logout]
+    () => ({ user, loading, signIn, signInEmail, signUpEmail, resetPassword, signInPasskey, logout }),
+    [user, loading, signIn, signInEmail, signUpEmail, resetPassword, signInPasskey, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -47,7 +47,7 @@ Updated `.ics` from school? Drop it again. Tasks update in place. Nothing duplic
 First time you log in, a 30-second tour shows you every button. Replay it whenever from the gear menu.
 
 ### ☁️ Anywhere you sign in
-Sign in with Google or email. Your data follows you — phone, laptop, lab computer.
+Sign in with Google, email or a passkey. Your data follows you: phone, laptop, lab computer.
 
 ---
 

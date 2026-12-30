@@ -1,35 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import {
-  DEFAULT_FONT_SIZE,
-  applyDirToSelection,
-  applyFontSize,
-  autoLinkAtCaret,
-  handleListTriggerSpace,
-  readActiveFontSize,
-  readActiveFormatting,
-  sanitize,
-} from "./notesEditorDom";
-
-const setupEditor = (initialHtml = "") => {
-  const root = document.createElement("div");
-  root.contentEditable = "true";
-  root.innerHTML = initialHtml;
-  document.body.appendChild(root);
-  return root;
-};
-
-const placeCaretInTextNode = (textNode: Node, offset: number) => {
-  const sel = window.getSelection()!;
-  const range = document.createRange();
-  range.setStart(textNode, offset);
-  range.collapse(true);
-  sel.removeAllRanges();
-  sel.addRange(range);
-};
-
-afterEach(() => {
-  document.body.innerHTML = "";
-});
+import { describe, expect, it } from "vitest";
+import { cleanPaste, loadNotes, sanitize } from "./notesEditorDom";
 
 describe("sanitize", () => {
   it("strips <script> and event handlers", () => {
@@ -112,157 +82,36 @@ describe("sanitize", () => {
     expect(clean).toContain('class="ne-link"');
     expect(clean).not.toContain("modal-backdrop");
   });
-});
 
-describe("autoLinkAtCaret", () => {
-  it("wraps a trailing http URL in an <a>", () => {
-    const root = setupEditor("visit https://example.com");
-    const textNode = root.firstChild!;
-    placeCaretInTextNode(textNode, (textNode.textContent || "").length);
-    autoLinkAtCaret();
-    const a = root.querySelector("a");
-    expect(a).not.toBeNull();
-    expect(a!.getAttribute("href")).toBe("https://example.com");
-    expect(a!.getAttribute("target")).toBe("_blank");
-    expect(a!.getAttribute("rel")).toBe("noopener noreferrer");
+  it("keeps everything the editor can make", () => {
+    const html =
+      '<h3>a</h3><blockquote><p>b</p></blockquote><hr><pre><code>c</code></pre><ol start="3"><li><p>d</p></li></ol>' +
+      '<ul data-type="taskList"><li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>e</p></div></li></ul>';
+    expect(sanitize(html)).toBe(html);
   });
 
-  it("prefixes www. URLs with https://", () => {
-    const root = setupEditor("see www.example.com");
-    const textNode = root.firstChild!;
-    placeCaretInTextNode(textNode, (textNode.textContent || "").length);
-    autoLinkAtCaret();
-    expect(root.querySelector("a")!.getAttribute("href")).toBe(
-      "https://www.example.com"
-    );
-  });
-
-  it("no-ops when no URL precedes the caret", () => {
-    const root = setupEditor("plain text");
-    const textNode = root.firstChild!;
-    placeCaretInTextNode(textNode, (textNode.textContent || "").length);
-    autoLinkAtCaret();
-    expect(root.querySelector("a")).toBeNull();
-  });
-
-  it("no-ops when caret is already inside an <a>", () => {
-    const root = setupEditor('<a href="https://x">https://example.com</a>');
-    const a = root.querySelector("a")!;
-    placeCaretInTextNode(a.firstChild!, (a.textContent || "").length);
-    autoLinkAtCaret();
-    // No second <a> wrapped inside.
-    expect(root.querySelectorAll("a")).toHaveLength(1);
+  it("drops any input that isn't a checkbox", () => {
+    expect(sanitize('<p>a</p><input type="password"><input><p>b</p>')).toBe("<p>a</p><p>b</p>");
   });
 });
 
-describe("handleListTriggerSpace", () => {
-  it('converts "1." at line start to an ordered list', () => {
-    const root = setupEditor("1.");
-    placeCaretInTextNode(root.firstChild!, 2);
-    const handled = handleListTriggerSpace(root);
-    expect(handled).toBe(true);
-    expect(root.querySelector("ol")).not.toBeNull();
-    expect(root.querySelector("li")).not.toBeNull();
+describe("loadNotes", () => {
+  it("drops the old default direction, so Hebrew reads from the right", () => {
+    expect(loadNotes('<p dir="ltr">שלום</p><ul dir="ltr"><li dir="ltr"><p dir="ltr">hi</p></li></ul>')).toContain("<p>שלום</p>");
   });
 
-  it('converts "*" at line start to an unordered list', () => {
-    const root = setupEditor("*");
-    placeCaretInTextNode(root.firstChild!, 1);
-    expect(handleListTriggerSpace(root)).toBe(true);
-    expect(root.querySelector("ul")).not.toBeNull();
-  });
-
-  it('converts "-" at line start to an unordered list', () => {
-    const root = setupEditor("-");
-    placeCaretInTextNode(root.firstChild!, 1);
-    expect(handleListTriggerSpace(root)).toBe(true);
-    expect(root.querySelector("ul")).not.toBeNull();
-  });
-
-  it("does not convert when already inside a list", () => {
-    const root = setupEditor("<ul><li>1.</li></ul>");
-    const li = root.querySelector("li")!;
-    placeCaretInTextNode(li.firstChild!, 2);
-    expect(handleListTriggerSpace(root)).toBe(false);
-  });
-
-  it("does not convert arbitrary text", () => {
-    const root = setupEditor("hello");
-    placeCaretInTextNode(root.firstChild!, 5);
-    expect(handleListTriggerSpace(root)).toBe(false);
+  it("keeps a direction that was picked", () => {
+    const old = '<p dir="ltr">שלום</p><p dir="rtl">hello</p>';
+    expect(loadNotes(old)).toBe('<p>שלום</p><p dir="rtl">hello</p>');
+    const later = '<p>hi</p><p dir="ltr">שלום</p>';
+    expect(loadNotes(later)).toBe(later);
   });
 });
 
-describe("applyDirToSelection", () => {
-  it("sets dir on the wrapped div for an empty editor", () => {
-    const root = setupEditor("");
-    applyDirToSelection(root, "rtl");
-    const div = root.querySelector("div");
-    expect(div).not.toBeNull();
-    expect(div!.getAttribute("dir")).toBe("rtl");
-  });
-
-  it("sets dir on bare text root", () => {
-    const root = setupEditor("hello");
-    const sel = window.getSelection()!;
-    const range = document.createRange();
-    range.selectNodeContents(root);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    applyDirToSelection(root, "rtl");
-    // Either root or a wrap div should have rtl.
-    const hasDir =
-      root.getAttribute("dir") === "rtl" ||
-      root.querySelector('[dir="rtl"]') !== null;
-    expect(hasDir).toBe(true);
-  });
-});
-
-describe("readActiveFormatting", () => {
-  it("returns default state (LTR) when selection not in root", () => {
-    const root = setupEditor("hi");
-    const result = readActiveFormatting(root);
-    // Direction defaults to ltr so the LTR button reads as selected.
-    expect(result).toMatchObject({ bold: false, underline: false, dir: "ltr" });
-  });
-
-  it("reads dir attribute from block ancestor", () => {
-    const root = setupEditor('<div dir="rtl">hello</div>');
-    const div = root.querySelector("div")!;
-    placeCaretInTextNode(div.firstChild!, 1);
-    expect(readActiveFormatting(root).dir).toBe("rtl");
-  });
-});
-
-describe("applyFontSize / readActiveFontSize", () => {
-  const selectAll = (root: HTMLElement) => {
-    const sel = window.getSelection()!;
-    const range = document.createRange();
-    range.selectNodeContents(root);
-    sel.removeAllRanges();
-    sel.addRange(range);
-  };
-
-  it("wraps the selection in a span with the given px size", () => {
-    const root = setupEditor("hello");
-    selectAll(root);
-    applyFontSize(root, 24);
-    const span = root.querySelector("span");
-    expect(span).not.toBeNull();
-    expect(span!.style.fontSize).toBe("24px");
-    expect(span!.textContent).toBe("hello");
-  });
-
-  it("reads the active font size from an ancestor span", () => {
-    const root = setupEditor('<span style="font-size:20px">hi</span>');
-    const span = root.querySelector("span")!;
-    placeCaretInTextNode(span.firstChild!, 1);
-    expect(readActiveFontSize(root)).toBe(20);
-  });
-
-  it("defaults when no explicit size is set", () => {
-    const root = setupEditor("plain");
-    placeCaretInTextNode(root.firstChild!, 2);
-    expect(readActiveFontSize(root)).toBe(DEFAULT_FONT_SIZE);
+describe("cleanPaste", () => {
+  it("fits Word's text in: pixels, no black, no fixed direction", () => {
+    const clean = cleanPaste('<p class="MsoNormal" dir="RTL"><span style="font-size:18.0pt;color:black;mso-x:y">שלום</span></p>');
+    expect(clean).toContain("font-size: 24px");
+    expect(clean).not.toMatch(/black|dir=|Mso/);
   });
 });

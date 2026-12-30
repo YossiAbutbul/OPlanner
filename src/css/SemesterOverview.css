@@ -265,9 +265,8 @@
   padding: 0.9rem 1.1rem 0.5rem;
 }
 
-/* Fixed row slots (--upnext-rows, set by OverviewStats: 2 on the semester
-   overview, more on a course page): the card keeps one height however many
-   deadlines are listed, so the page below never shifts. */
+/* Row slots (--upnext-rows, set by OverviewStats): always 2 on the semester
+   overview, so the page below never shifts; 2 to 5 on a course page. */
 .ovs-upnext {
   --row-h: 50px;
 }
@@ -388,6 +387,9 @@
 }
 
 .ovs-upnext-name {
+  /* Reads in its own direction, so a long Hebrew name loses its end, not
+     its start, and still lines up with the rest. */
+  text-align: left;
   font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: var(--tracking-body);
@@ -649,6 +651,9 @@
 }
 
 .course-stat-name {
+  /* Reads in its own direction, so a long Hebrew name loses its end, not
+     its start, and still lines up with the rest. */
+  text-align: left;
   font-size: var(--text-base);
   letter-spacing: var(--tracking-body);
   font-weight: 600;
@@ -875,6 +880,9 @@
 }
 
 .finals-row-name {
+  /* Reads in its own direction, so a long Hebrew name loses its end, not
+     its start, and still lines up with the rest. */
+  text-align: left;
   font-size: var(--text-base);
   letter-spacing: var(--tracking-body);
   font-weight: 600;

@@ -14,6 +14,17 @@ const isValidName = (name: string): boolean => {
   return true;
 };
 
+/** Why a course can't have this name, or null. `taken`: the others beside it. */
+export const courseNameProblem = (name: string, taken: string[] = []): string | null => {
+  const trimmed = name.trim();
+  if (!trimmed) return "Enter a name";
+  if (trimmed.length > MAX_NAME_LENGTH) return `Up to ${MAX_NAME_LENGTH} characters`;
+  if (trimmed.includes("/")) return "Can't contain /";
+  if (!isValidName(trimmed)) return "Try another name";
+  if (taken.includes(trimmed)) return "Already in this semester";
+  return null;
+};
+
 const userBase = () => `users/${requireUid()}`;
 
 const YEAR_COLOR_PALETTE = [
