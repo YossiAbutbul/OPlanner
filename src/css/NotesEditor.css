@@ -933,11 +933,14 @@
 @media (max-width: 600px) {
   .ne-wrap-expanded .ne-panel-box {
     top: auto;
-    bottom: var(--kb);
+    bottom: 0;
     left: 0;
     transform: none;
     width: 100%;
-    height: min(88svh, calc(100svh - var(--kb) - var(--vvt) - 0.5rem));
+    /* Goes on under the keyboard. */
+    box-sizing: border-box;
+    padding-bottom: var(--kb);
+    height: min(88svh + var(--kb), 100svh - var(--vvt) - 0.5rem);
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     box-shadow: var(--shadow-lg);
     animation: ne-sheet-in var(--dur-3) var(--ease-out);

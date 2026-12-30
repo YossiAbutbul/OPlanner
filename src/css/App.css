@@ -175,7 +175,8 @@
      inside them (the course names) is sized from these too. */
   :root {
     --sidebar-w: clamp(240px, 80vw, 320px);
-    --rsidebar-w: clamp(240px, 80vw, 320px);
+    /* Nearly the whole phone; the strip left over closes it. */
+    --rsidebar-w: min(100vw - 44px, 440px);
   }
 
   .rs {
@@ -195,12 +196,11 @@
   /* The input rides on top of the keyboard, close to it. */
   :root[data-keyboard] .rs {
     top: var(--vvt);
-    height: calc(100svh - var(--kb) - var(--vvt));
+    height: calc(100svh - var(--vvt));
   }
 
-  :root[data-keyboard] .rs.mobile-open { padding-bottom: 0.6rem !important; }
-
   .rs.mobile-open {
+    padding-bottom: calc(0.6rem + var(--kb)) !important;
     transform: translateX(0);
     box-shadow: -12px 0 40px rgba(0, 0, 0, 0.35);
   }

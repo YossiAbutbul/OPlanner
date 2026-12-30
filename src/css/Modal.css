@@ -45,20 +45,21 @@
     /* Slide sheet up from the bottom edge instead of centering. */
     align-items: flex-end;
     /* Slightly stronger backdrop so the sheet edge reads cleanly. */
-    padding: calc(var(--vvt) + env(safe-area-inset-top, 0px) + 0.5rem) 0 var(--kb);
+    padding: calc(var(--vvt) + env(safe-area-inset-top, 0px) + 0.5rem) 0 0;
   }
 
   .app-modal {
     width: 100%;
     max-width: 100%;
     max-height: min(92svh, 100%);
-    /* A field brought into view clears the header. */
-    scroll-padding: 4.5rem 0 1rem;
+    /* A field brought into view clears the header and the keyboard. */
+    scroll-padding: 4.5rem 0 calc(1rem + var(--kb));
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     border-left: none;
     border-right: none;
     border-bottom: none;
-    padding: 0;
+    /* Goes on under the keyboard, so nothing shows as that rises. */
+    padding: 0 0 var(--kb);
     /* Internal scroll: the body scrolls, sticky header/footer pin. */
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -824,6 +825,7 @@ form > .note-or-error {
 /* While typing, the buttons wait at the end of the form instead of covering
    a third of what the keyboard leaves. */
 @media (max-width: 480px) {
+  :root[data-keyboard] .app-modal { max-height: 100%; }
   :root[data-keyboard] .app-modal-actions {
     position: static;
     padding-bottom: 0.75rem;
