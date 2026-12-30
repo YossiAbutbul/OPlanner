@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { auth, requireUid } from "../firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
+import { auth, db, requireUid } from "../firebase";
 import { lsCache } from "../hooks/useLocalStorageCache";
 import {
   createTaskRef,
@@ -101,14 +103,19 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const editsRef = useRef(edits);
   useEffect(() => { editsRef.current = edits; }, [edits]);
 
+  // Edits not known to be saved yet.
+  const savingRef = useRef(new Set<number>());
+
   const recordEdit = useCallback((key: string, entry: HomeworkEntry | null) => {
     const seq = ++seqRef.current;
+    savingRef.current.add(seq);
     setEdits((prev) => ({ ...prev, [key]: { entry, seq } }));
     return seq;
   }, []);
 
   // Undo one edit, unless a newer edit of the same task has replaced it.
   const dropEdit = useCallback((key: string, seq: number) => {
+    savingRef.current.delete(seq);
     setEdits((prev) => {
       if (prev[key]?.seq !== seq) return prev;
       const next = { ...prev };
@@ -147,12 +154,16 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [edits]
   );
 
+  // The course `homework` holds.
+  const openRef = useRef<{ year: number; semester: string; course: string } | null>(null);
+
   const fetchHomework = useCallback(async (
     year: number,
     semester: string,
     course: string,
     force = false
   ) => {
+    openRef.current = { year, semester, course };
     await auth.authStateReady();
     let key: string;
     try { key = cacheKey(year, semester, course); } catch { return; }
@@ -171,6 +182,53 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       console.error("Error fetching homework:", e);
       setHomework([]);
     }
+  }, []);
+
+  // A connected app changed tasks (server/writes.ts), maybe while this is on
+  // screen. The server says which on users/{uid}: forget what this session
+  // remembers of those, and load again.
+  useEffect(() => {
+    let stop = () => {};
+    const off = onAuthStateChanged(auth, (user) => {
+      stop();
+      stop = () => {};
+      if (!user) return;
+      let last: number | null = null;
+      stop = onSnapshot(
+        doc(db, `users/${user.uid}`),
+        (snap) => {
+          const change = snap.get("appChange") as { at?: unknown; tasks?: unknown } | undefined;
+          const at = typeof change?.at === "number" ? change.at : 0;
+          const first = last === null;
+          if (at === last) return;
+          last = at;
+          // Everything loads fresh when the app opens.
+          if (first) return;
+          const touched = new Set(
+            (Array.isArray(change?.tasks) ? change.tasks : []).map((ref) => {
+              const [year, , course, id] = String(ref).split("/");
+              return editKey({ id, year: Number(year), course });
+            })
+          );
+          setEdits((prev) =>
+            Object.fromEntries(Object.entries(prev).filter(([k, e]) => !touched.has(k) || savingRef.current.has(e.seq)))
+          );
+          // Every view loads its tasks again when `homework` changes.
+          const open = openRef.current;
+          if (!open) return setHomework((list) => [...list]);
+          fetchCourseTasks(user.uid, open.year, open.semester, open.course)
+            .then((list) => {
+              if (openRef.current === open) setHomework(list);
+            })
+            .catch((e: unknown) => console.error("Error loading an app's changes:", e));
+        },
+        (e) => console.error("Error watching for app changes:", e)
+      );
+    });
+    return () => {
+      stop();
+      off();
+    };
   }, []);
 
   const getCourseTasks = useCallback(async (
@@ -382,6 +440,8 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           }
         }
         await saveTask(uid, task);
+        savingRef.current.delete(seq);
+        savingRef.current.delete(oldSeq);
         if (finalDateChanged) await saveCourseFinalDate(uid, year, semester, course, dueDate);
       } catch (error) {
         console.error("Error adding/updating homework:", error);
@@ -425,7 +485,7 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     ]);
     tasks.forEach((t) => show(t, t));
 
-    saveTasks(uid, tasks).catch((error) => {
+    saveTasks(uid, tasks).then(() => seqs.forEach((seq) => savingRef.current.delete(seq))).catch((error) => {
       console.error("Error saving tasks:", error);
       tasks.forEach((t, i) => {
         dropEdit(editKey(t), seqs[i]);
@@ -463,6 +523,7 @@ export const HomeworkProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     void (async () => {
       try {
         await deleteTask(requireUid(), year, semester, course, id);
+        savingRef.current.delete(seq);
         if (isFinal) await saveCourseFinalDate(requireUid(), year, semester, course, null);
       } catch (error) {
         console.error("Error removing homework:", error);

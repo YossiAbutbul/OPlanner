@@ -3,7 +3,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 
 // Per-user docs kept outside users/ (server-only).
-const SIDE_COLLECTIONS = ["agentUsage", "agentWaitlist"];
+const SIDE_COLLECTIONS = ["agentUsage", "agentWaitlist", "appChanges"];
 // Passkeys and connected apps are keyed by their own id, with the uid inside.
 const KEYED_COLLECTIONS = ["passkeys", "appGrants"];
 

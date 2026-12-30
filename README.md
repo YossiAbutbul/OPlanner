@@ -53,9 +53,12 @@ this week?", "How many lectures do I have left in Algorithms?"
 | `get_lectures` | Lectures watched, the next one, and the pace to the final |
 | `find_free_time` | Free hours around the schedule |
 | `get_course` | One course: exam, tasks, grades, links and notes |
+| `add_task` | Adds a task or a reminder, only if you allow it |
+| `set_done` | Marks tasks done and lectures watched, only if you allow it |
 
-Access is read-only: a connected app can't add, change or delete anything, and you
-can disconnect it at any time. ChatGPT needs a Business, Enterprise or Edu plan.
+Access is read-only unless you let an app add tasks and mark them done, which you
+can undo in Settings. It can never delete anything, and you can disconnect it at any
+time. ChatGPT needs a Business, Enterprise or Edu plan.
 Setup and security are described in [connected apps](docs/connected-apps.md).
 
 ## Screenshots

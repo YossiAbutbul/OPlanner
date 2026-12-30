@@ -17,6 +17,9 @@ export const ISSUER = "https://oplanner-one.vercel.app";
 export const RESOURCE = `${ISSUER}/api/mcp`;
 export const RESOURCE_METADATA = `${ISSUER}/.well-known/oauth-protected-resource/api/mcp`;
 export const SCOPE = "planner:read";
+// Adding tasks and marking them done. Never given because an app asks: only
+// the student turns it on, at /connect or in Settings.
+export const WRITE_SCOPE = "planner:write";
 // Asking for it is allowed; a refresh token comes either way.
 const SCOPES = [SCOPE, "offline_access"];
 
@@ -93,6 +96,11 @@ export const readAuthRequest = (
     request: { app: app.id, clientId: app.clientId, redirectUri, challenge, scope: grantedScope(q.get("scope")), state },
   };
 };
+
+export const canWrite = (scope: unknown): boolean =>
+  typeof scope === "string" && scope.split(" ").includes(WRITE_SCOPE);
+export const withWrite = (scope: string, on: boolean): string =>
+  [...scope.split(" ").filter((s) => s !== WRITE_SCOPE), ...(on ? [WRITE_SCOPE] : [])].join(" ");
 
 export const redirectWith = (
   to: { redirectUri: string; state: string | null },
@@ -176,11 +184,11 @@ export interface Grant {
   lastUsedAt?: number;
 }
 
-export const newGrant = (uid: string, r: AuthRequest, tz: string, code: string, now: number): Grant => ({
+export const newGrant = (uid: string, r: AuthRequest, tz: string, write: boolean, code: string, now: number): Grant => ({
   uid,
   app: r.app,
   clientId: r.clientId,
-  scope: r.scope,
+  scope: withWrite(r.scope, write),
   tz,
   createdAt: now,
   active: false,

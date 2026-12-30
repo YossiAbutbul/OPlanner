@@ -3,10 +3,10 @@
 import type { Firestore, QueryDocumentSnapshot, QuerySnapshot } from "firebase-admin/firestore";
 import { gradeSheetView } from "./agent.js";
 import { isLectureDoc } from "./lectures.js";
-import { addDays, type Block, type Course, type Task } from "./mcp.js";
+import { addDays, numberLectures, type Block, type Course, type Task } from "./mcp.js";
 
 // Tasks that belong to no course are kept under a course with this name.
-const REMINDERS = "reminders";
+export const REMINDERS = "reminders";
 // A course with something dated this close is one being taken now.
 const CURRENT_DAYS = 21;
 
@@ -136,14 +136,29 @@ export const planner = (db: Firestore, uid: string, today: string) => {
     return { courses: taken, tasks: toTasks(taken, await Promise.all(taken.map((c) => taskList(c).get()))) };
   };
 
+  // Where a task without a course goes: the semester the student is in, by
+  // where their tasks are now, else the newest one.
+  const homeOfReminders = async (): Promise<Course | null> => {
+    const [{ lists }, near] = await Promise.all([
+      loaded(),
+      tasksBetween(addDays(today, -CURRENT_DAYS), addDays(today, CURRENT_DAYS)),
+    ]);
+    const count = (c: Course) => near.filter((t) => t.year === c.year && t.semester === c.semester).length;
+    return (
+      lists
+        .filter((c) => c.name === REMINDERS)
+        .sort((a, b) => count(b) - count(a) || b.year - a.year || b.semester.localeCompare(a.semester))[0] ?? null
+    );
+  };
+
   // One course's document, tasks and grade sheet.
   const course = async (c: Course) => {
     const [snap, taskSnap] = await Promise.all([db.doc(coursePath(c)).get(), taskList(c).get()]);
     const doc = snap.data() ?? {};
-    const tasks = toTasks([c], [taskSnap]);
+    const tasks = numberLectures(toTasks([c], [taskSnap]));
     const skips = Array.isArray(doc.gradeSkips) ? doc.gradeSkips.filter((k): k is string => typeof k === "string") : [];
     return { doc, tasks, rows: gradeSheetView(doc.gradeItems, tasks, skips).rows };
   };
 
-  return { tree: loaded, tasksBetween, blocksBetween, current, course };
+  return { tree: loaded, tasksBetween, blocksBetween, current, course, homeOfReminders };
 };

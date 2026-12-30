@@ -1,23 +1,25 @@
-// The tools an app sees (api/mcp.ts serves them). Each one only reads.
+// The tools an app sees (api/mcp.ts serves them). They read; the two that
+// write are offered only to an app the student lets change the planner.
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   AHEAD_DAYS,
-  INSTRUCTIONS,
   OVERDUE_DAYS,
   addDays,
   courseView,
   dateRange,
   findCourse,
   freeTimeView,
+  instructions,
   lecturesView,
   tasksView,
   todayView,
   type Course,
   type Now,
 } from "./mcp.js";
-import { SCOPE } from "./oauth.js";
+import { SCOPE, WRITE_SCOPE } from "./oauth.js";
 import type { planner } from "./planner.js";
+import { MAX_AT_ONCE, WRITES_PER_DAY, type Writer } from "./writes.js";
 
 type Planner = ReturnType<typeof planner>;
 
@@ -34,8 +36,8 @@ const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint
 // ChatGPT reads what a tool needs from here.
 const _meta = { securitySchemes: [{ type: "oauth2", scopes: [SCOPE] }] };
 
-export const makeServer = (data: Planner, now: Now, tz: string): McpServer => {
-  const server = new McpServer({ name: "oplanner", title: "OPlanner", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+export const makeServer = (data: Planner, now: Now, tz: string, changes: Writer | null): McpServer => {
+  const server = new McpServer({ name: "oplanner", title: "OPlanner", version: "1.0.0" }, { instructions: instructions(!!changes) });
 
   const pick = async (name: string): Promise<Course | { error: string }> =>
     findCourse((await data.tree()).courses, name, (c) => !!c.finalDate && c.finalDate >= now.date);
@@ -160,5 +162,59 @@ export const makeServer = (data: Planner, now: Now, tz: string): McpServer => {
     }
   );
 
+  if (changes) addWriteTools(server, changes, pick);
   return server;
+};
+
+const writes = {
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  _meta: { securitySchemes: [{ type: "oauth2", scopes: [SCOPE, WRITE_SCOPE] }] },
+};
+
+const addWriteTools = (server: McpServer, changes: Writer, pick: (name: string) => Promise<Course | { error: string }>) => {
+  const save = async (job: Promise<object>) => {
+    try {
+      const result = await job;
+      return "error" in result ? refuse(String(result.error)) : answer(result);
+    } catch (err) {
+      console.error("MCP: change failed", err instanceof Error ? err.name : "unknown");
+      return refuse("OPlanner couldn't confirm the change. Check list_tasks before trying again.");
+    }
+  };
+
+  server.registerTool(
+    "add_task",
+    {
+      title: "Add a task",
+      description: `Adds one task, only when the student asks for it. Without a course it's a reminder; without hours it's for the whole day. Adding the same task twice adds it once. Up to ${WRITES_PER_DAY} changes a day.`,
+      inputSchema: z.object({
+        name: z.string().min(1).max(1000).describe("Short plain text, in the student's own words and language. No links"),
+        date,
+        course: course.optional(),
+        startTime: hour.optional(),
+        endTime: hour.optional(),
+      }),
+      ...writes,
+    },
+    async ({ course: wanted, ...task }) => {
+      const c = wanted === undefined ? undefined : await pick(wanted);
+      if (c && "error" in c) return refuse(c.error);
+      return save(changes.addTask({ ...task, course: c }));
+    }
+  );
+
+  server.registerTool(
+    "set_done",
+    {
+      title: "Mark done or not done",
+      description:
+        "Marks tasks done, or lectures watched, and back again, only when the student asks for it. If more than one task could be the one they mean, ask first.",
+      inputSchema: z.object({
+        ids: z.array(z.string().min(1).max(2000)).min(1).max(MAX_AT_ONCE).describe("Task ids, exactly as list_tasks, get_today or get_lectures give them"),
+        done: z.boolean().describe("false: not done after all"),
+      }),
+      ...writes,
+    },
+    async ({ ids, done }) => save(changes.setDone(ids, done))
+  );
 };

@@ -9,6 +9,7 @@ import {
   lecturesView,
   localNow,
   notesText,
+  numberLectures,
   takeCall,
   tasksView,
   todayView,
@@ -129,6 +130,13 @@ describe("lectures", () => {
       perWeekToFinishBeforeFinal: 1,
     });
     expect(lecturesView([algebra], [], NOW)).toEqual([]);
+  });
+
+  it("numbers lectures that share a name by date and hour", () => {
+    const lecture = (id: string, dueDate: string, startTime?: string) =>
+      task({ id, name: "Meeting", lecture: true, dueDate, ...(startTime ? { startTime } : {}) });
+    const list = [lecture("c", "2026-11-08"), lecture("b", "2026-11-01", "18:00"), lecture("a", "2026-11-01", "09:00"), task({ id: "hw" })];
+    expect(numberLectures(list).map((t) => [t.id, t.number])).toEqual([["c", 3], ["b", 2], ["a", 1], ["hw", undefined]]);
   });
 });
 
