@@ -16,7 +16,7 @@ import {
   type Course,
   type Now,
 } from "./mcp.js";
-import { ISSUER, SCOPE } from "./oauth.js";
+import { SCOPE } from "./oauth.js";
 import type { planner } from "./planner.js";
 
 type Planner = ReturnType<typeof planner>;
@@ -35,19 +35,7 @@ const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint
 const _meta = { securitySchemes: [{ type: "oauth2", scopes: [SCOPE] }] };
 
 export const makeServer = (data: Planner, now: Now, tz: string): McpServer => {
-  const server = new McpServer(
-    {
-      name: "oplanner",
-      title: "OPlanner",
-      version: "1.0.0",
-      websiteUrl: ISSUER,
-      icons: [
-        { src: `${ISSUER}/notification-icon.png`, mimeType: "image/png", sizes: ["192x192"] },
-        { src: `${ISSUER}/pwa-icon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
-      ],
-    },
-    { instructions: INSTRUCTIONS }
-  );
+  const server = new McpServer({ name: "oplanner", title: "OPlanner", version: "1.0.0" }, { instructions: INSTRUCTIONS });
 
   const pick = async (name: string): Promise<Course | { error: string }> =>
     findCourse((await data.tree()).courses, name, (c) => !!c.finalDate && c.finalDate >= now.date);

@@ -558,6 +558,20 @@ button:focus:not(:focus-visible) { outline: none; }
   transition: outline var(--dur-1) var(--ease-out);
 }
 
+/* No photo: initials (Avatar.tsx), here and in Settings. */
+.footer-avatar.avatar-initials,
+.stg-avatar.avatar-initials {
+  display: grid;
+  place-items: center;
+  background: #7b5bd6;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
 .footer-info {
   flex: 1;
   min-width: 0;

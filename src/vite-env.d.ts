@@ -27,3 +27,9 @@ declare module "virtual:pwa-register/react" {
 
 // package.json version, injected by vite.config.ts.
 declare const __APP_VERSION__: string;
+
+// Not in TypeScript's DOM types yet. https://developer.mozilla.org/docs/Web/API/CloseWatcher
+declare class CloseWatcher extends EventTarget {
+  onclose: ((this: CloseWatcher, ev: Event) => void) | null;
+  destroy(): void;
+}

@@ -1,13 +1,13 @@
 import React, { useRef, useState } from "react";
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "framer-motion";
-import type { HTMLMotionProps, PanInfo } from "framer-motion";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
+import type { PanInfo } from "framer-motion";
 import type { CourseInfo } from "../../types/models";
 import type { CourseStats } from "../../hooks/useSemesterStats";
 import { useSemesterGrades } from "../../hooks/useSemesterGrades";
 import { courseColor } from "../../utility/courseColor";
 import { capitalizeWords } from "../../utility/dayCalendar";
 import { lsCache } from "../../hooks/useLocalStorageCache";
+import { SPRING_SNAPPY } from "../../utility/motion";
 import RollingNumber from "../RollingNumber";
 import SemesterGrades from "./SemesterGrades";
 import { ringDash } from "../../utility/ring";
@@ -18,32 +18,29 @@ interface Props {
   byCourse: CourseStats[];
   courses: CourseInfo[];
   onSelectCourse: (course: string) => void;
+  // The Reminders card; the number changes each time it is left.
+  reminders: (visit: number) => React.ReactNode;
+  dueReminders: number; // open ones for today or overdue
 }
 
-// The slot holds two views of the same courses: task progress and grades.
-// It pages like a carousel: swipe or drag the card, two-finger swipe on a
-// trackpad, or the arrows. It wraps around at either end, and the
-// choice is remembered per browser.
+// One card with three lists: the courses' task progress, their grades, and
+// the semester's reminders. Pick one above it, swipe or drag the card, or
+// two-finger swipe on a trackpad. Swiping wraps around at either end, and
+// the choice is remembered per browser.
+//
+// The card itself never moves or changes size. All three lists stay mounted
+// on top of each other, so a switch only fades the new one in and the rings
+// don't sweep again.
 const VIEWS = [
   { key: "courses", title: "Courses" },
   { key: "grades", title: "Grades" },
+  { key: "reminders", title: "Reminders" },
 ] as const;
 type View = (typeof VIEWS)[number]["key"];
 const VIEW_KEY = "oplanner.overview.courseView";
 
-// A full-width track: the old card leaves by its whole width while the new
-// one comes in right behind it. The right arrow (or a swipe left) brings the
-// next card in from the right; the left arrow (or a swipe right) brings it
-// in from the left.
-const AHEAD = "calc(100% + 16px)";
-const BEHIND = "calc(-100% - 16px)";
-const listVariants = {
-  enter: (dir: number) => ({ x: dir > 0 ? AHEAD : BEHIND, opacity: 0.6 }),
-  center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: dir > 0 ? BEHIND : AHEAD, opacity: 0.6 }),
-};
-const fadeVariants = { enter: { opacity: 0 }, center: { opacity: 1 }, exit: { opacity: 0 } };
-const spring = { type: "spring", bounce: 0, visualDuration: 0.42 } as const;
+// After a swipe the new list settles in from the side it was pulled from.
+const SWIPE_ENTER = 24;
 
 // A drag pages over once it has gone this far, or was flicked this fast.
 const SWIPE_DISTANCE = 60;
@@ -51,33 +48,6 @@ const SWIPE_VELOCITY = 400;
 // Trackpad swipes arrive as a burst of wheel events; one burst is one page.
 const WHEEL_THRESHOLD = 40;
 const WHEEL_COOLDOWN_MS = 450;
-
-// One card on the track. It enters from the side its click asked for and,
-// once it starts leaving, keeps the direction of the click that sent it off:
-// later clicks during a burst never turn a card that is already on its way
-// out, so every switch plays the same however fast they come.
-const Page: React.FC<
-  HTMLMotionProps<"div"> & { side: number; latestDir: React.RefObject<number>; reduce: boolean }
-> = ({ side, latestDir, reduce, ...rest }) => {
-  const isPresent = useIsPresent();
-  const exitDir = useRef<number | null>(null);
-  // Read once, on the first render after removal; a ref keeps it fixed.
-  // eslint-disable-next-line react-hooks/refs
-  if (!isPresent && exitDir.current === null) exitDir.current = latestDir.current;
-  // eslint-disable-next-line react-hooks/refs
-  const custom = isPresent ? side : exitDir.current ?? side;
-  return (
-    <motion.div
-      {...rest}
-      custom={custom}
-      variants={reduce ? fadeVariants : listVariants}
-      initial="enter"
-      animate="center"
-      exit="exit"
-      transition={reduce ? { duration: 0.15 } : spring}
-    />
-  );
-};
 
 // Checkmark that draws itself in once the ring has closed, and fades back
 // out if the course drops below 100%.
@@ -128,7 +98,7 @@ export const CourseRing: React.FC<{ pct: number; done: boolean }> = ({ pct, done
   </span>
 );
 
-const CourseList: React.FC<Omit<Props, "year" | "semester">> = ({ byCourse, courses, onSelectCourse }) => (
+const CourseList: React.FC<Pick<Props, "byCourse" | "courses" | "onSelectCourse">> = ({ byCourse, courses, onSelectCourse }) => (
   <ul className="course-stats">
     {byCourse.map((s) => {
       const pct = s.total > 0 ? Math.round((s.completed / s.total) * 100) : 0;
@@ -165,29 +135,26 @@ const CourseList: React.FC<Omit<Props, "year" | "semester">> = ({ byCourse, cour
   </ul>
 );
 
-const CoursesPanel: React.FC<Props> = ({ year, semester, byCourse, courses, onSelectCourse }) => {
+const CoursesPanel: React.FC<Props> = ({ year, semester, byCourse, courses, onSelectCourse, reminders, dueReminders }) => {
   const reduce = useReducedMotion();
   const [view, setView] = useState<View>(() =>
-    lsCache.read<View>(VIEW_KEY) === "grades" ? "grades" : "courses"
+    VIEWS.find((v) => v.key === lsCache.read<View>(VIEW_KEY))?.key ?? "courses"
   );
-  // Which side the next card comes in from: 1 the right, -1 the left. The
-  // ref carries the same value to cards already leaving, and `turn` gives
-  // every switch a fresh card, so going back mid-slide doesn't drag the
-  // half-gone card back from wherever it had got to.
-  const [dir, setDir] = useState(1);
-  const [turn, setTurn] = useState(0);
-  const latestDir = useRef(1);
+  const x = useMotionValue(0);
   const { byCourse: grades } = useSemesterGrades(year, semester, courses);
 
   const index = VIEWS.findIndex((v) => v.key === view);
-  const at = (step: number) => VIEWS[(index + step + VIEWS.length) % VIEWS.length];
+  const [visit, setVisit] = useState(0);
+  const show = (next: View) => {
+    if (view === "reminders" && next !== view) setVisit((n) => n + 1);
+    setView(next);
+    lsCache.write(VIEW_KEY, next);
+  };
   const go = (step: number) => {
-    const next = at(step);
-    latestDir.current = step;
-    setDir(step);
-    setTurn((t) => t + 1);
-    setView(next.key);
-    lsCache.write(VIEW_KEY, next.key);
+    show(VIEWS[(index + step + VIEWS.length) % VIEWS.length].key);
+    x.stop();
+    x.set(reduce ? 0 : step * SWIPE_ENTER);
+    if (!reduce) animate(x, 0, SPRING_SNAPPY);
   };
 
   // A drag that ends on a row must not also open that course.
@@ -203,7 +170,7 @@ const CoursesPanel: React.FC<Props> = ({ year, semester, byCourse, courses, onSe
     // Only a clearly sideways gesture; vertical scrolling passes through.
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
     const w = wheel.current;
-    const now = performance.now();
+    const now = e.timeStamp;
     if (now < w.lockedUntil) return;
     w.sum += e.deltaX;
     if (Math.abs(w.sum) < WHEEL_THRESHOLD) return;
@@ -214,71 +181,61 @@ const CoursesPanel: React.FC<Props> = ({ year, semester, byCourse, courses, onSe
 
   return (
     <section className="overview-section">
-      <div className="ovc-head">
-        <span className="ovc-title">
-          {/* A plain crossfade: both titles share one grid cell, so the
-              swap never shifts the header or clips a letter. */}
-          <AnimatePresence initial={false}>
-            <motion.h2
-              key={view}
-              variants={fadeVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: 0.18, ease: "easeOut" }}
-            >
-              {VIEWS[index].title}
-            </motion.h2>
-          </AnimatePresence>
-        </span>
-        <div className="ovc-switch" role="group" aria-label="Switch list">
+      <div className="course-inner-tabs ovc-tabs" role="group" aria-label="Show">
+        {VIEWS.map((v) => (
           <button
+            key={v.key}
             type="button"
-            className="ovc-switch-btn"
-            onClick={() => go(-1)}
-            aria-label={`Show ${at(-1).title}`}
+            aria-pressed={v.key === view}
+            className={`course-inner-tab${v.key === view ? " course-inner-tab-active" : ""}`}
+            onClick={() => show(v.key)}
           >
-            <ChevronLeft size={16} strokeWidth={2.5} />
+            {v.key === view && (
+              <motion.span
+                layoutId="ovc-thumb"
+                className="course-inner-thumb"
+                transition={reduce ? { duration: 0 } : SPRING_SNAPPY}
+              />
+            )}
+            <span className="course-inner-label">
+              {v.title}
+              {v.key === "reminders" && dueReminders > 0 && (
+                <span className="ovc-count" aria-label={`${dueReminders} due`}>{dueReminders}</span>
+              )}
+            </span>
           </button>
-          <button
-            type="button"
-            className="ovc-switch-btn"
-            onClick={() => go(1)}
-            aria-label={`Show ${at(1).title}`}
-          >
-            <ChevronRight size={16} strokeWidth={2.5} />
-          </button>
-        </div>
+        ))}
       </div>
 
       <div className="ovc-body" onWheel={onWheel}>
-        <AnimatePresence mode="popLayout" initial={false}>
-          <Page
-            key={`${view}-${turn}`}
-            className="ovc-page"
-            side={dir}
-            latestDir={latestDir}
-            reduce={!!reduce}
-            drag="x"
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={0.35}
-            dragMomentum={false}
-            onDragStart={() => { dragged.current = true; }}
-            onDragEnd={onDragEnd}
-            onClickCapture={(e) => {
-              if (!dragged.current) return;
-              dragged.current = false;
-              e.stopPropagation();
-            }}
-            onPointerDown={() => { dragged.current = false; }}
-          >
-            {view === "courses" ? (
-              <CourseList byCourse={byCourse} courses={courses} onSelectCourse={onSelectCourse} />
-            ) : (
-              <SemesterGrades byCourse={grades} courses={courses} onSelectCourse={onSelectCourse} />
-            )}
-          </Page>
-        </AnimatePresence>
+        <motion.div
+          className="ovc-pages"
+          style={{ x }}
+          drag="x"
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={0.35}
+          dragMomentum={false}
+          onDragStart={() => { dragged.current = true; }}
+          onDragEnd={onDragEnd}
+          onClickCapture={(e) => {
+            if (!dragged.current) return;
+            dragged.current = false;
+            e.stopPropagation();
+          }}
+          onPointerDown={() => { dragged.current = false; }}
+        >
+          {VIEWS.map((v) => (
+            <div key={v.key} className={`ovc-page${v.key === view ? " is-on" : ""}`} inert={v.key !== view}>
+              {v.key === "courses" ? (
+                <CourseList byCourse={byCourse} courses={courses} onSelectCourse={onSelectCourse} />
+              ) : v.key === "grades" ? (
+                <SemesterGrades byCourse={grades} courses={courses} onSelectCourse={onSelectCourse} />
+              ) : (
+                reminders(visit)
+              )}
+            </div>
+          ))}
+        </motion.div>
       </div>
     </section>
   );

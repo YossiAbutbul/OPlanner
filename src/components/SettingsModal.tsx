@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Bell, Check, ChevronRight, KeyRound, Plug, Settings2, UserRound } from "lucide-react";
 import AccountSettings from "./AccountSettings";
 import ConnectedApps from "./ConnectedApps";
+import Avatar from "./Avatar";
 import Modal from "./Modal";
 import ReminderSettings from "./ReminderSettings";
 import SecuritySettings from "./SecuritySettings";
@@ -100,10 +101,6 @@ interface Person {
   photo?: string | null;
 }
 
-const Avatar: React.FC<{ photo?: string | null }> = ({ photo }) => (
-  <img src={photo || "./user-svgrepo-com.svg"} alt="" className="stg-avatar" referrerPolicy="no-referrer" />
-);
-
 interface Props extends Person {
   isOpen: boolean;
   onClose: () => void;
@@ -163,7 +160,7 @@ const SettingsModal: React.FC<Props> = ({
           >
             {/* Who's signed in. Only the rows under it are links. */}
             <div className="stg-me">
-              <Avatar photo={photo} />
+              <Avatar name={name} photo={photo} className="stg-avatar" />
               <span className="stg-me-text">
                 <strong dir="auto">{name}</strong>
                 {email && <span>{email}</span>}

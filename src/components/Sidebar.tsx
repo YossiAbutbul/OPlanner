@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import "../css/Sidebar.css";
 import { UnsyncedChangesError, useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { Settings, CalendarPlus, LogOut, Timer, BellRing, LayoutGrid, MoreVertical, Pencil, Trash2, Link2, Link2Off, ArrowUpRight } from "lucide-react";
+import { Settings, CalendarPlus, LogOut, Timer, LayoutGrid, MoreVertical, Pencil, Trash2, Link2, Link2Off, ArrowUpRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { SPRING_SNAPPY } from "../utility/motion";
 
@@ -14,6 +14,7 @@ const FOCUS_TAB_ENABLED = false;
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
 import InstallHelpModal from "./InstallHelpModal";
 import UpdateRow from "./UpdateRow";
+import Avatar from "./Avatar";
 import SettingsModal, { type SettingsSection } from "./SettingsModal";
 import DeleteAccountModal from "./DeleteAccountModal";
 import { hasPendingDeletion, takePendingPasskey } from "../services/account";
@@ -478,12 +479,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           title={collapsed ? "Settings" : ""}
           aria-label={collapsed ? "Open settings" : "Profile"}
         >
-          <img
-            src={user?.photoURL || "./user-svgrepo-com.svg"}
-            alt=""
-            className="footer-avatar"
-            referrerPolicy="no-referrer"
-          />
+          <Avatar name={name || "User"} photo={user?.photoURL} className="footer-avatar" />
         </button>
         <div className="footer-info">
           <div className="footer-name">{name || "User"}</div>
@@ -517,17 +513,6 @@ const Sidebar: React.FC<SidebarProps> = ({
             >
               <CalendarPlus size={15} />
               <span>Add year</span>
-            </button>
-            <div className="settings-menu-divider" role="separator" />
-            <button
-              onClick={() => {
-                setSettingsOpen(false);
-                onCloseMobile();
-                window.dispatchEvent(new CustomEvent("oplanner:open-reminders"));
-              }}
-            >
-              <BellRing size={15} />
-              <span>All reminders</span>
             </button>
             <div className="settings-menu-divider" role="separator" />
             <button onClick={() => openSettings(null)}>

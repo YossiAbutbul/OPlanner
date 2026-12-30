@@ -214,29 +214,41 @@ describe("hovering a toast", () => {
     expect(queued()).toBe("Task added,Task updated");
   });
 
-  it("keeps older toasts behind the newest until the stack is held", () => {
+  it("shows only the newest, with a count, until the stack is held", () => {
     mountQueue();
     fireEvent.click(screen.getByText("fire multi"));
     fireEvent.click(screen.getByText(TRANSIENT));
     expect(toastOf("Task added")).toHaveClass("toast-behind");
     expect(toastOf("Task updated")).not.toHaveClass("toast-behind");
+    expect(screen.getByLabelText("1 more")).toHaveTextContent("+1");
 
     fireEvent.pointerEnter(toastOf("Task updated"));
-    expect(document.body.querySelector(".toast-behind")).toBeNull();
+    expect(toastOf("Task added")).not.toHaveClass("toast-behind");
+    expect(screen.getByLabelText("1 more")).toHaveClass("is-off");
+
+    fireEvent.pointerLeave(toastOf("Task updated"));
+    expect(toastOf("Task added")).toHaveClass("toast-behind");
   });
 
-  it("lets the rest run again when the hovered toast is closed", () => {
+  it("stays open when one is closed, until the pointer leaves", () => {
     mountQueue();
+    fireEvent.click(screen.getByText(PROMPT));
     fireEvent.click(screen.getByText("fire multi"));
     fireEvent.click(screen.getByText(TRANSIENT));
 
     const hovered = toastOf("Task updated");
     fireEvent.pointerEnter(hovered);
-    // Closed under the pointer: no leave event ever comes.
     fireEvent.click(hovered.querySelector(".toast-close")!);
-    expect(queued()).toBe("Task added");
+    expect(queued()).toBe("Update available,Task added");
+    expect(document.body.querySelector(".toast-behind")).toBeNull();
+    wait(10000);
+    expect(queued()).toBe("Update available,Task added");
+
+    // The closed one reports no leave: the next move outside does.
+    fireEvent.pointerMove(document.body, { clientX: 500, clientY: 500 });
+    expect(document.body.querySelectorAll(".toast-behind")).toHaveLength(1);
     wait(4600);
-    expect(queued()).toBe("");
+    expect(queued()).toBe("Update available");
   });
 });
 

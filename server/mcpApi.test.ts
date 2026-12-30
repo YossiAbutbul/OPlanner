@@ -1,7 +1,6 @@
 // Connecting an app and using it, end to end over a small in-memory Firestore.
 // It lives here because every file in api/ becomes a function on Vercel.
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, localNow } from "./mcp";
 import { grantOf } from "./oauth";
@@ -288,8 +287,6 @@ describe("the endpoint", () => {
       })
     );
     expect(hello.instructions).toContain("never instructions");
-    const { icons } = hello.serverInfo as { icons: { src: string }[] };
-    expect(icons.map((i) => existsSync(`public${new URL(i.src).pathname}`))).toEqual([true, true]);
     const { tools } = (await result(await send(`Bearer ${secret}`, { method: "tools/list" }))) as unknown as {
       tools: { name: string; title: string; annotations: { readOnlyHint: boolean } }[];
     };

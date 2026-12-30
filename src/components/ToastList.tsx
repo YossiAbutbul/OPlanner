@@ -1,50 +1,98 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
 import { useToast, useToastQueue } from "../context/ToastContext";
-import { SPRING_DEFAULT, project } from "../utility/motion";
+import { SPRING_DEFAULT, SPRING_SNAPPY, project } from "../utility/motion";
 
-const ICONS = {
-  success: CheckCircle2,
-  error: AlertCircle,
-  info: Info,
+// White on a filled circle, like a ticked reminder.
+const MARKS = {
+  success: <Check size={12} strokeWidth={3.4} />,
+  error: "!",
+  info: "i",
 };
 
-// Mirrors the TTL logic in ToastContext so the progress-bar countdown
-// stays in sync with auto-dismiss timing.
-const ttlFor = (kind: keyof typeof ICONS) =>
-  kind === "error" ? 6000 : 4500;
-
-// At rest each older toast shows this much above the one in front.
-const PEEK = 10;
-// From one toast to the next once the stack is fanned out. Every toast is the
-// same height whatever it says: .toast's height plus .toast::before's gap.
-const STEP = 84 + 10;
+// Between toasts once the stack is fanned out (.toast::before fills it).
+const GAP = 8;
+// Seconds an older toast takes to turn solid as it comes out, and to fade as
+// it gets back.
+const FADE_S = 0.1;
 
 const ToastList: React.FC = () => {
   const toasts = useToastQueue();
   const { dismiss, pause, resume } = useToast();
   const reduceMotion = useReducedMotion();
 
-  // While the pointer is on a toast, nothing auto-dismisses. The whole stack
-  // holds, not just that toast: a neighbour expiring would slide the one being
-  // read out from under the pointer. Checked against the queue, because a
-  // toast removed under the pointer never reports it leaving.
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  // Keyboard focus holds it the same way.
+  // While the pointer is over the toasts, nothing auto-dismisses: a neighbour
+  // expiring would slide the one being read out from under it.
+  const [hovered, setHovered] = useState(false);
+  // Keyboard focus holds them the same way.
   const [focusedId, setFocusedId] = useState<string | null>(null);
-  const held = toasts.some((t) => t.id === hoveredId || t.id === focusedId);
+  if (hovered && toasts.length === 0) setHovered(false);
+  const held = hovered || toasts.some((t) => t.id === focusedId);
   useEffect(() => {
     if (!held) return;
     pause();
     return resume;
   }, [held, pause, resume]);
 
-  // Newest in front. Held, the stack fans out upward so every toast can be
-  // read; otherwise the older ones sit behind it.
-  const place = (depth: number) =>
-    held ? { y: -depth * STEP, scale: 1 } : { y: -depth * PEEK, scale: 1 - depth * 0.05 };
+  // Held, every toast shows; otherwise only the newest.
+  const many = toasts.length > 1;
+  const open = held && many;
+
+  // Each toast is as tall as its text; measured, to know how far apart to put
+  // them once they open.
+  const stack = useRef<HTMLDivElement>(null);
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  useLayoutEffect(() => {
+    const next: Record<string, number> = {};
+    stack.current?.querySelectorAll<HTMLElement>("[data-toast]").forEach((el) => {
+      next[el.dataset.toast!] = el.offsetHeight;
+    });
+    setHeights(next);
+  }, [toasts]);
+  const heightOf = (i: number) => heights[toasts[i]?.id] ?? 0;
+
+  // Leaving is judged by where the pointer is, over the most room the toasts
+  // have taken since it came: closing one of them moves the rest, and that
+  // must not count as leaving. A closed one never reports the pointer leaving.
+  const reach = useRef(0);
+  useEffect(() => {
+    const tall = toasts.reduce((sum, t) => sum + (heights[t.id] ?? 0) + GAP, 0);
+    reach.current = hovered ? Math.max(reach.current, tall) : tall;
+  }, [toasts, heights, hovered]);
+  const leaveIfOut = (e: { clientX: number; clientY: number }) => {
+    const box = stack.current?.getBoundingClientRect();
+    const over =
+      box && e.clientX > box.left && e.clientX < box.right &&
+      e.clientY < box.bottom && e.clientY > box.bottom - reach.current;
+    if (!over) setHovered(false);
+  };
+  useEffect(() => {
+    if (!hovered) return;
+    const gone = () => setHovered(false);
+    document.addEventListener("pointermove", leaveIfOut);
+    document.documentElement.addEventListener("pointerleave", gone);
+    return () => {
+      document.removeEventListener("pointermove", leaveIfOut);
+      document.documentElement.removeEventListener("pointerleave", gone);
+    };
+  }, [hovered]);
+
+  // Closed, the others wait unseen behind the newest. Opened, they come out
+  // from behind it and spread upward, and they go back the same way.
+  const place = (i: number) => {
+    let y = 0;
+    if (open) for (let j = i + 1; j < toasts.length; j++) y -= heightOf(j) + GAP;
+    return { y, scale: 1, opacity: open || i === toasts.length - 1 ? 1 : 0 };
+  };
+
+  // Solid for nearly all of the way, so it is the movement that shows. With
+  // reduced motion they only fade, in place.
+  const olderMove = {
+    ...(reduceMotion ? { duration: 0, delay: open ? 0 : FADE_S } : open ? SPRING_DEFAULT : SPRING_SNAPPY),
+    opacity: { duration: FADE_S, delay: open || reduceMotion ? 0 : FADE_S, ease: "linear" as const },
+  };
 
   // Flick sideways to dismiss: judged on where the flick would land.
   const onDragEnd = (id: string) => (e: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
@@ -53,43 +101,41 @@ const ToastList: React.FC = () => {
   };
 
   return createPortal(
-    <div className={`toast-stack${held ? " toast-stack-held" : ""}`} role="region" aria-label="Notifications">
+    <div ref={stack} className={`toast-stack${held ? " toast-stack-held" : ""}`} role="region" aria-label="Notifications">
       <AnimatePresence initial={false}>
       {toasts.map((t, i) => {
-        const Icon = ICONS[t.kind];
         const depth = toasts.length - 1 - i;
-        const at = place(depth);
+        const at = place(i);
         const lines = t.description?.split("\n") ?? [];
-        const behind = depth > 0 && !held;
+        const behind = depth > 0 && !open;
         return (
           <motion.div
             key={t.id}
             className={`toast toast-${t.kind}${t.sticky ? " toast-sticky" : ""}${behind ? " toast-behind" : ""}`}
             role={t.kind === "error" ? "alert" : "status"}
-            style={{ ["--toast-ttl" as string]: `${ttlFor(t.kind)}ms`, zIndex: toasts.length - depth }}
+            style={{ zIndex: toasts.length - depth }}
             // Rises in from the corner and leaves the way it came.
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, ...at }}
+            animate={at}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: at.y + 12, scale: 0.96 }}
-            transition={reduceMotion ? { duration: 0 } : SPRING_DEFAULT}
+            transition={depth > 0 ? olderMove : reduceMotion ? { duration: 0 } : SPRING_DEFAULT}
             drag={reduceMotion ? false : "x"}
             dragSnapToOrigin
             dragElastic={0.6}
             onDragEnd={onDragEnd(t.id)}
-            onPointerEnter={() => setHoveredId(t.id)}
-            onPointerLeave={() => setHoveredId((cur) => (cur === t.id ? null : cur))}
+            onPointerEnter={() => setHovered(true)}
+            // A finger leaves as it lifts, wherever that is.
+            onPointerLeave={(e) => (e.pointerType === "touch" ? setHovered(false) : leaveIfOut(e))}
             // Not after a click: that focus would hold the stack for good.
             onFocus={(e) => { if (e.target.matches(":focus-visible")) setFocusedId(t.id); }}
             onBlur={() => setFocusedId((cur) => (cur === t.id ? null : cur))}
           >
             <div className="toast-card">
-            <div className="toast-body" inert={behind}>
-            <span className="toast-icon">
-              <Icon size={18} strokeWidth={2.4} />
-            </span>
-            {/* Cut to fit the shared height; the tooltip has it all. */}
+            <div className="toast-body" data-toast={t.id} inert={behind}>
+            <span className="toast-mark" aria-hidden="true">{MARKS[t.kind]}</span>
+            {/* Long text is cut; the tooltip has it all. */}
             <span
-              className={`toast-text${lines.length ? "" : " toast-text-alone"}${lines.length > 1 ? " toast-text-lines" : ""}`}
+              className="toast-text"
               title={[t.message, ...lines].join("\n")}
             >
               <span className="toast-msg" dir="auto">{t.message}</span>
@@ -122,6 +168,11 @@ const ToastList: React.FC = () => {
             </button>
             </div>
             </div>
+            {depth === 0 && many && (
+              <span className={`toast-more${open ? " is-off" : ""}`} aria-label={`${toasts.length - 1} more`}>
+                +{toasts.length - 1}
+              </span>
+            )}
           </motion.div>
         );
       })}

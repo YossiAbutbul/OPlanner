@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useBackLayer } from "./useBackButton";
 
 /** A popover hung on a field: placed under it (or over it when there's no
  *  room), kept in place on scroll and resize, closed by Escape or a press
@@ -20,6 +21,8 @@ export const usePopover = <P extends object>(
   const popRef = useRef<HTMLDivElement>(null);
   const placeRef = useRef(place);
   useLayoutEffect(() => { placeRef.current = place; });
+
+  useBackLayer(open, () => setOpen(false));
 
   // Fixed coordinates, so the popover escapes overflow:auto containers.
   useLayoutEffect(() => {

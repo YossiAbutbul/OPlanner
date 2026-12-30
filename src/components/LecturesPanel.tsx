@@ -144,9 +144,9 @@ const LecturesPanel: React.FC<Props> = ({ activeTab, lectures, loading, finalDat
         <div className="lec-list-head">
           <h3>All lectures</h3>
           <div className="lec-list-actions">
-            <button type="button" className="lec-btn" onClick={() => setLinkOpen(true)}>
+            <button type="button" className="lec-btn" onClick={() => setLinkOpen(true)} aria-label="Recordings link">
               <Link2 size={14} aria-hidden="true" />
-              Recordings link
+              <span><span className="lec-wide">Recordings </span>link</span>
             </button>
             <button type="button" className="lec-btn" onClick={() => setSetupOpen(true)}>
               <ListPlus size={14} aria-hidden="true" />

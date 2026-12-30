@@ -14,6 +14,7 @@ import { Maximize2, X } from "lucide-react";
 import NotesToolbar from "./NotesEditor/NotesToolbar";
 import { BlockDirection } from "./NotesEditor/blockDirection";
 import { makeMentionSuggestion } from "./NotesEditor/mentionSuggestion";
+import { useBackLayer } from "../hooks/useBackButton";
 import { cleanPaste, loadNotes, sanitize } from "../utility/notesEditorDom";
 import "../css/NotesEditor.css";
 
@@ -184,6 +185,8 @@ const NotesEditor: React.FC<Props> = ({ value, onChange, placeholder = "Optional
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, [expanded]);
+
+  useBackLayer(expanded, () => saveNotesRef.current());
 
   // Esc collapses the expanded overlay.
   useEffect(() => {
