@@ -291,7 +291,8 @@
   box-shadow: 0 1px 3px rgba(22, 24, 29, 0.12);
 }
 
-.lp .auth-field > span:first-child {
+.lp .auth-field > span:first-child,
+.lp .auth-field .field-label > label {
   color: var(--lp-soft);
 }
 
@@ -308,6 +309,19 @@
 .lp .auth-field input:focus {
   border-color: var(--lp-green);
   box-shadow: 0 0 0 3px rgba(29, 185, 84, 0.15);
+}
+
+/* The landing page is always light. */
+.lp .field-error {
+  color: #b42318;
+}
+
+.lp .auth-field input[aria-invalid="true"] {
+  border-color: #d93a35;
+}
+
+.lp .auth-field input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgba(217, 58, 53, 0.14);
 }
 
 .lp .auth-field input:-webkit-autofill,

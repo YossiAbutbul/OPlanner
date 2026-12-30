@@ -15,7 +15,13 @@ interface Props {
   placeholder?: string;
   id?: string;
   disabled?: boolean;
+  // A round icon button instead of a field; the list opens under it with
+  // `label` as its heading.
+  icon?: React.ReactNode;
+  label?: string;
 }
+
+const ICON_LIST_WIDTH = 250;
 
 const CustomSelect: React.FC<Props> = ({
   value,
@@ -24,8 +30,14 @@ const CustomSelect: React.FC<Props> = ({
   placeholder = "Select",
   id,
   disabled = false,
+  icon,
+  label,
 }) => {
-  const { open, setOpen, pos, wrapRef, popRef } = usePopover(240, (rect) => ({ left: rect.left, width: rect.width }));
+  const { open, setOpen, pos, wrapRef, popRef } = usePopover(240, (rect) =>
+    icon
+      ? { left: Math.max(8, rect.right - ICON_LIST_WIDTH), width: ICON_LIST_WIDTH }
+      : { left: rect.left, width: rect.width }
+  );
 
   const selected = options.find((o) => o.value === value);
 
@@ -35,7 +47,20 @@ const CustomSelect: React.FC<Props> = ({
   }, [disabled, open, setOpen]);
 
   return (
-    <div className="cs-wrap" ref={wrapRef}>
+    <div className={icon ? "cs-wrap is-icon" : "cs-wrap"} ref={wrapRef}>
+      {icon ? (
+        <button
+          type="button"
+          className="cs-icon"
+          disabled={disabled}
+          aria-label={label}
+          aria-expanded={open}
+          title={label}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {icon}
+        </button>
+      ) : (
       <button
         id={id}
         type="button"
@@ -62,6 +87,7 @@ const CustomSelect: React.FC<Props> = ({
           <polyline points="3 5 7 9 11 5" />
         </svg>
       </button>
+      )}
 
       {open && pos && createPortal(
         <div
@@ -69,6 +95,7 @@ const CustomSelect: React.FC<Props> = ({
           className="cs-popover"
           style={{ top: pos.top, left: pos.left, width: pos.width }}
         >
+          {icon && label && <span className="cs-heading">{label}</span>}
           {options.map((o) => (
             <button
               key={o.value}

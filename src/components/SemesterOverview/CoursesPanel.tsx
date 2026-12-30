@@ -144,7 +144,7 @@ const CourseList: React.FC<Omit<Props, "year" | "semester">> = ({ byCourse, cour
         >
           <CourseRing pct={pct} done={done} />
           <span className="course-stat-text">
-            <span className="course-stat-name">{capitalizeWords(s.course)}</span>
+            <span className="course-stat-name" dir="auto">{capitalizeWords(s.course)}</span>
             <span className="course-stat-meta">
               {s.total === 0
                 ? "No tasks yet"

@@ -32,6 +32,7 @@ type DragState = {
   origStartMin: number;
   origEndMin: number;
   startY: number;
+  pointerId: number;
   deltaMin: number;
 };
 
@@ -238,7 +239,7 @@ const DayPanel: React.FC<Props> = ({
   // ===== Drag / resize =====
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
-  // Mirror state into a ref so the window-level mousemove handler can read
+  // Mirror state into a ref so the window-level pointermove handler can read
   // the latest drag without re-binding on every render. Effect-bound so the
   // assignment doesn't mutate state during render (react-hooks/refs).
   useEffect(() => {
@@ -246,17 +247,34 @@ const DayPanel: React.FC<Props> = ({
   }, [drag]);
   const movedRef = useRef(false);
 
+  // A finger can't hit a thin edge, and a press on a block may be the start of
+  // a scroll. So on touch a tap selects the block, which gives it handles to
+  // stretch it by and lets it be dragged; a second tap opens it.
+  const [selected, setSelected] = useState<string | null>(null);
+  const touchRef = useRef(false);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element).closest?.(".rs-day-event.is-selected")) setSelected(null);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [selected]);
+
   const beginDrag = (
-    e: React.MouseEvent,
+    e: React.PointerEvent,
     kind: "task" | "block",
     id: string,
     mode: "move" | "resize-top" | "resize-bottom",
     start: string,
     end: string
   ) => {
-    e.preventDefault();
+    if (e.button !== 0) return;
     e.stopPropagation();
     movedRef.current = false;
+    touchRef.current = e.pointerType !== "mouse";
+    if (touchRef.current && selected !== `${kind}-${id}`) return;
     setDrag({
       kind,
       id,
@@ -264,8 +282,32 @@ const DayPanel: React.FC<Props> = ({
       origStartMin: minutesFromStart(start),
       origEndMin: minutesFromStart(end),
       startY: e.clientY,
+      pointerId: e.pointerId,
       deltaMin: 0,
     });
+  };
+
+  const eventProps = (kind: "task" | "block", id: string, start: string, end: string, onOpen: () => void) => {
+    const isSelected = selected === `${kind}-${id}`;
+    return {
+      onPointerDown: (e: React.PointerEvent) => beginDrag(e, kind, id, "move", start, end),
+      // The panel closes on a sideways swipe; a drag of a block isn't one.
+      onTouchStart: (e: React.TouchEvent) => { if (isSelected) e.stopPropagation(); },
+      onClick: () => {
+        if (!touchRef.current || movedRef.current) return;
+        if (isSelected) onOpen();
+        else setSelected(`${kind}-${id}`);
+      },
+      onDoubleClick: (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!movedRef.current && !touchRef.current) onOpen();
+      },
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        onOpen();
+      },
+    };
   };
 
   const commitDrag = useCallback((d: DragState) => {
@@ -297,9 +339,9 @@ const DayPanel: React.FC<Props> = ({
 
   useEffect(() => {
     if (!drag) return;
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
       const cur = dragRef.current;
-      if (!cur) return;
+      if (!cur || e.pointerId !== cur.pointerId) return;
       const dy = e.clientY - cur.startY;
       const snappedMin = snapMin(Math.round(pxToMin(dy)));
       if (Math.abs(dy) > 3) movedRef.current = true;
@@ -307,18 +349,21 @@ const DayPanel: React.FC<Props> = ({
         setDrag({ ...cur, deltaMin: snappedMin });
       }
     };
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       const cur = dragRef.current;
+      if (cur && e.pointerId !== cur.pointerId) return;
       flushSync(() => {
-        if (cur && movedRef.current && cur.deltaMin !== 0) commitDrag(cur);
+        if (e.type === "pointerup" && cur && movedRef.current && cur.deltaMin !== 0) commitDrag(cur);
         setDrag(null);
       });
     };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     return () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
   }, [drag, commitDrag]);
 
@@ -372,6 +417,8 @@ const DayPanel: React.FC<Props> = ({
     hourLabels.push(`${String(h).padStart(2, "0")}:00`);
   }
 
+  const weekday = new Date(dayDate + "T00:00:00").toLocaleDateString("en-US", { weekday: "long" });
+
   return (
     <>
       <header className="rs-day-head">
@@ -382,7 +429,7 @@ const DayPanel: React.FC<Props> = ({
             {(open) => (
               <button type="button" className="rs-day-date" onClick={open} title={longDay(dayDate)}>
                 <span className="rs-day-date-wd">
-                  {new Date(dayDate + "T00:00:00").toLocaleDateString("en-US", { weekday: "long" })}
+                  {weekday.slice(0, 3)}<span className="rs-day-date-rest">{weekday.slice(3)}</span>
                 </span>
                 <span className="rs-day-date-md">
                   {new Date(dayDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}
@@ -484,7 +531,7 @@ const DayPanel: React.FC<Props> = ({
                 <div
                   key={`task-${t.year}-${t.course}-${t.id}`}
                   dir={hasHebrew(t.name) || hasHebrew(t.course) ? "rtl" : "ltr"}
-                  className={`rs-day-event rs-day-event-task ${slot.cls} ${isDragging ? "rs-day-event-dragging" : ""} ${compact ? "rs-day-event-compact" : ""}`}
+                  className={`rs-day-event rs-day-event-task ${slot.cls} ${selected === `task-${t.id}` ? "is-selected" : ""} ${isDragging ? "rs-day-event-dragging" : ""} ${compact ? "rs-day-event-compact" : ""}`}
                   title={semesterOf(t) ? `${t.name} (${semesterOf(t)})` : undefined}
                   tabIndex={0}
                   style={{
@@ -495,21 +542,11 @@ const DayPanel: React.FC<Props> = ({
                     color: accent,
                     ...slot.style,
                   }}
-                  onMouseDown={(e) => beginDrag(e, "task", t.id, "move", t.startTime!, t.endTime!)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter" && e.key !== " ") return;
-                    e.preventDefault();
-                    onTaskClick(t);
-                  }}
-                  onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    if (movedRef.current) return;
-                    onTaskClick(t);
-                  }}
+                  {...eventProps("task", t.id, t.startTime!, t.endTime!, () => onTaskClick(t))}
                 >
                   <div
                     className="rs-day-event-resize rs-day-event-resize-top"
-                    onMouseDown={(e) => beginDrag(e, "task", t.id, "resize-top", t.startTime!, t.endTime!)}
+                    onPointerDown={(e) => beginDrag(e, "task", t.id, "resize-top", t.startTime!, t.endTime!)}
                   />
                   {compact ? (
                     <div className="rs-day-event-compact-row">
@@ -527,7 +564,7 @@ const DayPanel: React.FC<Props> = ({
                   )}
                   <div
                     className="rs-day-event-resize rs-day-event-resize-bottom"
-                    onMouseDown={(e) => beginDrag(e, "task", t.id, "resize-bottom", t.startTime!, t.endTime!)}
+                    onPointerDown={(e) => beginDrag(e, "task", t.id, "resize-bottom", t.startTime!, t.endTime!)}
                   />
                 </div>
               );
@@ -545,7 +582,7 @@ const DayPanel: React.FC<Props> = ({
                 <div
                   key={`block-${b.id}`}
                   dir={hasHebrew(b.title) ? "rtl" : "ltr"}
-                  className={`rs-day-event rs-day-event-block ${slot.cls} ${isDragging ? "rs-day-event-dragging" : ""} ${compact ? "rs-day-event-compact" : ""}`}
+                  className={`rs-day-event rs-day-event-block ${slot.cls} ${selected === `block-${b.id}` ? "is-selected" : ""} ${isDragging ? "rs-day-event-dragging" : ""} ${compact ? "rs-day-event-compact" : ""}`}
                   tabIndex={0}
                   style={{
                     top,
@@ -555,21 +592,11 @@ const DayPanel: React.FC<Props> = ({
                     color: accent,
                     ...slot.style,
                   }}
-                  onMouseDown={(e) => beginDrag(e, "block", b.id, "move", b.startTime, b.endTime)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter" && e.key !== " ") return;
-                    e.preventDefault();
-                    onBlockClick(b);
-                  }}
-                  onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    if (movedRef.current) return;
-                    onBlockClick(b);
-                  }}
+                  {...eventProps("block", b.id, b.startTime, b.endTime, () => onBlockClick(b))}
                 >
                   <div
                     className="rs-day-event-resize rs-day-event-resize-top"
-                    onMouseDown={(e) => beginDrag(e, "block", b.id, "resize-top", b.startTime, b.endTime)}
+                    onPointerDown={(e) => beginDrag(e, "block", b.id, "resize-top", b.startTime, b.endTime)}
                   />
                   {compact ? (
                     <div className="rs-day-event-compact-row">
@@ -586,7 +613,7 @@ const DayPanel: React.FC<Props> = ({
                   )}
                   <div
                     className="rs-day-event-resize rs-day-event-resize-bottom"
-                    onMouseDown={(e) => beginDrag(e, "block", b.id, "resize-bottom", b.startTime, b.endTime)}
+                    onPointerDown={(e) => beginDrag(e, "block", b.id, "resize-bottom", b.startTime, b.endTime)}
                   />
                 </div>
               );

@@ -139,9 +139,13 @@ button.lec-now-name:hover bdi { text-decoration: underline; text-underline-offse
 .lec-stop input:hover,
 .lec-stop input:focus { background: var(--fill-2); }
 
+.lec-place-menu { display: none; }
+
 @container (max-width: 440px) {
   .lec-now { row-gap: 0.7rem; align-items: start; }
-  .lec-done-btn { grid-column: 1 / -1; justify-self: start; }
+  .lec-done-btn { grid-area: 2 / 1 / auto / -1; justify-self: start; }
+  .lec-place-menu { display: block; margin: -0.3rem -0.5rem 0 0; }
+  .lec-card > .lec-place { display: none; }
 }
 
 .lec-list-actions {
@@ -422,7 +426,6 @@ button.lec-now-name:hover bdi { text-decoration: underline; text-underline-offse
 .app-modal .modal-date-row .exam-setup-step-btn { height: auto; }
 .app-modal .modal-date-row .exam-setup-step-input { flex: 1; width: 0; height: auto; }
 
-.app-modal-body .lec-error { margin: 0.35rem 0 0; font-size: var(--text-xs); color: var(--danger-text); }
 
 @media (max-width: 600px) {
   .lec-card { padding: 1rem; }
@@ -435,7 +438,7 @@ button.lec-now-name:hover bdi { text-decoration: underline; text-underline-offse
     gap: 0.1rem 0.6rem;
     padding-block: 0.5rem;
   }
-  .lec-row-name { grid-column: 2 / -1; }
+  .lec-row-name { grid-column: 2 / -1; text-align: left; }
   .lec-row-date { grid-area: 2 / 2; margin: 0; }
   .lec-row-tag { grid-area: 2 / 3; justify-self: start; align-self: center; }
   .lec-done-btn { min-height: 38px; }

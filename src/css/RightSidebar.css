@@ -285,6 +285,11 @@
   color: var(--rs-text);
 }
 
+/* The slide-in panel is too narrow for "Wednesday" next to the arrows: "Wed". */
+@media (max-width: 1024px) {
+  .rs-day-date-rest { display: none; }
+}
+
 .rs-day-date-md {
   font-weight: 500;
   color: var(--rs-text-muted);
@@ -546,7 +551,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  height: 7px;
+  height: min(10px, 30%);
   cursor: ns-resize;
 }
 
@@ -583,6 +588,36 @@
 .rs-day-event:hover .rs-day-event-resize::after {
   opacity: 1;
 }
+
+/* Tapped on a touch screen: a round handle on each edge, with a finger-sized
+   target that reaches mostly outside the block. */
+.rs-day-event.is-selected {
+  z-index: 55;
+  overflow: visible;
+  touch-action: none;
+  outline: 2px solid currentColor;
+}
+
+.is-selected .rs-day-event-resize {
+  height: calc(24px + min(12px, 30%));
+  background: none;
+  touch-action: none;
+}
+
+.is-selected .rs-day-event-resize-top { top: -24px; }
+.is-selected .rs-day-event-resize-bottom { bottom: -24px; }
+
+.is-selected .rs-day-event-resize::after {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 3px solid currentColor;
+  background: #fff;
+  opacity: 1;
+}
+
+.is-selected .rs-day-event-resize-top::after { top: 17px; }
+.is-selected .rs-day-event-resize-bottom::after { bottom: 17px; }
 
 .rs-day-event-task {
   background: rgba(29, 185, 84, 0.45);

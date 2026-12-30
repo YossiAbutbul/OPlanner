@@ -94,13 +94,18 @@
   margin-top: 0;
 }
 
-.auth-field > span:first-child {
+.auth-field > span:first-child,
+.auth-field .field-label > label {
   display: block;
   font-size: 0.8rem;
   font-weight: 600;
   color: #9aa1ab;
-  margin-bottom: 0.32rem;
   letter-spacing: 0.02em;
+}
+
+.auth-field > span:first-child,
+.auth-field .field-label {
+  margin-bottom: 0.32rem;
 }
 
 .auth-field input {

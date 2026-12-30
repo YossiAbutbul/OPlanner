@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import EditorModal from "./EditorModal";
+import FieldLabel, { fieldProps } from "./FieldLabel";
+import { useFieldErrors } from "../hooks/useFieldErrors";
 import WhenFields from "./WhenFields";
 import { TimeBlock } from "../context/TimeBlockContext";
 import { blockCourseName, currentSlot, isAllDay } from "../utility/dayCalendar";
@@ -55,10 +57,17 @@ const TimeBlockModal: React.FC<Props> = ({
     setCourseChoice(blockCourseName(initial?.courseId) ?? defaultCourse ?? NO_COURSE);
   }, [isOpen, initial, defaultCourse]);
 
-  const canSave = !!title.trim() && !!date && (allDay || (!!startTime && !!endTime && startTime < endTime));
+  const { errorOf, check } = useFieldErrors(
+    {
+      "tb-title": !title.trim() && "Enter a title",
+      "tb-date": !date && "Pick a date",
+      "tb-end": !allDay && !(startTime && startTime < endTime) && "Must be after start",
+    },
+    isOpen
+  );
 
   const handleSave = async () => {
-    if (!canSave) return;
+    if (!check()) return;
     // An unchanged course keeps its stored link as is: an imported block's
     // "year|semester|course" pins the term, and the name alone would lose it.
     const keepLink =
@@ -87,7 +96,6 @@ const TimeBlockModal: React.FC<Props> = ({
       noun="time block"
       isEdit={!!id}
       itemName={title}
-      canSave={canSave}
       onSave={() => void handleSave()}
       onDelete={id && onDelete ? () => onDelete(id) : undefined}
       color={color}
@@ -95,9 +103,9 @@ const TimeBlockModal: React.FC<Props> = ({
       notes={notes}
       onNotesChange={setNotes}
     >
-      <label htmlFor="tb-title">Title</label>
+      <FieldLabel htmlFor="tb-title" error={errorOf("tb-title")}>Title</FieldLabel>
       <input
-        id="tb-title"
+        {...fieldProps("tb-title", errorOf("tb-title"))}
         type="text"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -106,6 +114,9 @@ const TimeBlockModal: React.FC<Props> = ({
         autoComplete="off"
       />
       <WhenFields
+        id="tb"
+        dateError={errorOf("tb-date")}
+        endError={errorOf("tb-end")}
         date={date}
         onDateChange={setDate}
         allDay={allDay}

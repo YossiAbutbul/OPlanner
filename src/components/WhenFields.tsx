@@ -1,11 +1,16 @@
 import React from "react";
 import { Calendar } from "lucide-react";
 import DatePicker from "./DatePicker";
+import FieldLabel, { fieldProps } from "./FieldLabel";
 import Reveal from "./Reveal";
 import TimePicker from "./TimePicker";
 import { addMinutes, currentSlot, fmtFullDate } from "../utility/dayCalendar";
 
 interface Props {
+  // Names the fields: `${id}-date`, `${id}-end`.
+  id: string;
+  dateError?: string;
+  endError?: string;
   date: string; // YYYY-MM-DD, or "" for none
   onDateChange: (v: string) => void;
   allDay: boolean;
@@ -19,15 +24,20 @@ interface Props {
 // When something happens: its date, and its hours unless it takes all day.
 // Shared by the task and time block forms.
 const WhenFields: React.FC<Props> = ({
-  date, onDateChange, allDay, onAllDayChange, startTime, onStartTimeChange, endTime, onEndTimeChange,
+  id, dateError, endError, date, onDateChange, allDay, onAllDayChange, startTime, onStartTimeChange, endTime, onEndTimeChange,
 }) => (
   <>
     <div className="modal-date-row">
       <div>
-        <label>Date</label>
+        <FieldLabel htmlFor={`${id}-date`} error={dateError}>Date</FieldLabel>
         <DatePicker value={date || null} onChange={(v) => onDateChange(v ?? "")} block>
           {(open) => (
-            <button type="button" className="hw-date-trigger" onClick={open}>
+            <button
+              {...fieldProps(`${id}-date`, dateError)}
+              type="button"
+              className="hw-date-trigger"
+              onClick={open}
+            >
               <Calendar size={16} aria-hidden="true" />
               <span className={date ? "" : "hw-date-trigger-empty"}>{date ? fmtFullDate(date) : "Select date"}</span>
             </button>
@@ -66,6 +76,8 @@ const WhenFields: React.FC<Props> = ({
         </div>
         <div className="hw-time-col">
           <TimePicker
+            id={`${id}-end`}
+            error={endError}
             label="End with"
             value={endTime}
             onChange={onEndTimeChange}

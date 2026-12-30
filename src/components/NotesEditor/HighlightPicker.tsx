@@ -1,6 +1,7 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React from "react";
 import { createPortal } from "react-dom";
 import { Highlighter } from "lucide-react";
+import { usePopover } from "../../hooks/usePopover";
 
 const HIGHLIGHT_COLORS: { label: string; value: string; swatch: string }[] = [
   { label: "None", value: "transparent", swatch: "transparent" },
@@ -16,35 +17,9 @@ interface Props {
 }
 
 const HighlightPicker: React.FC<Props> = ({ onPick }) => {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
-
-  // Position the portalled popup under the trigger (fixed coords).
-  useLayoutEffect(() => {
-    if (!open || !wrapRef.current) return;
-    const r = wrapRef.current.getBoundingClientRect();
-    setPos({ top: r.bottom + 4, left: r.left });
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (wrapRef.current?.contains(t) || popRef.current?.contains(t)) return;
-      setOpen(false);
-    };
-    const onReflow = () => setOpen(false);
-    document.addEventListener("mousedown", onDown, true);
-    window.addEventListener("resize", onReflow);
-    window.addEventListener("scroll", onReflow, true);
-    return () => {
-      document.removeEventListener("mousedown", onDown, true);
-      window.removeEventListener("resize", onReflow);
-      window.removeEventListener("scroll", onReflow, true);
-    };
-  }, [open]);
+  const { open, setOpen, pos, wrapRef, popRef } = usePopover(50, (rect) => ({
+    left: Math.max(8, Math.min(rect.left, window.innerWidth - 218)),
+  }));
 
   return (
     <div className="ne-hl-wrap" ref={wrapRef}>
@@ -61,7 +36,7 @@ const HighlightPicker: React.FC<Props> = ({ onPick }) => {
       {open &&
         pos &&
         createPortal(
-          <div ref={popRef} className="ne-hl-pop" style={{ top: pos.top, left: pos.left }}>
+          <div ref={popRef} className="ne-hl-pop" style={pos}>
             {HIGHLIGHT_COLORS.map((c) => (
               <button
                 key={c.label}

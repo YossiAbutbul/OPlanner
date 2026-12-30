@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import FieldLabel, { fieldProps } from "./FieldLabel";
 import { usePopover } from "../hooks/usePopover";
 import "../css/TimePicker.css";
 
@@ -8,6 +9,7 @@ interface Props {
   onChange: (value: string) => void;
   label?: string;
   id?: string;
+  error?: string; // needs an id
   disabled?: boolean;
   placeholder?: string;
   minTime?: string; // HH:mm — values <= this are hidden / rejected
@@ -45,7 +47,7 @@ const formatDuration = (mins: number): string => {
 
 const isValid = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
-const TimePicker: React.FC<Props> = ({ value, onChange, label, id, disabled, placeholder = "--:--", minTime, showDurationFrom, step = 30 }) => {
+const TimePicker: React.FC<Props> = ({ value, onChange, label, id, error, disabled, placeholder = "--:--", minTime, showDurationFrom, step = 30 }) => {
   const SLOTS = useMemo(() => buildSlots(step), [step]);
   const [draft, setDraft] = useState(value);
   const { open, setOpen, pos, wrapRef, popRef } = usePopover(280, (rect, _pop, wrap) => {
@@ -128,9 +130,14 @@ const TimePicker: React.FC<Props> = ({ value, onChange, label, id, disabled, pla
 
   return (
     <div className="tp-wrap" ref={wrapRef}>
-      {label && <label htmlFor={id} className="tp-external-label">{label}</label>}
+      {label &&
+        (id ? (
+          <FieldLabel htmlFor={id} error={error} className="tp-external-label">{label}</FieldLabel>
+        ) : (
+          <label className="tp-external-label">{label}</label>
+        ))}
       <button
-        id={id}
+        {...(id ? fieldProps(id, error) : {})}
         type="button"
         className={`tp-trigger ${disabled ? "tp-trigger-disabled" : ""}`}
         onClick={() => !disabled && setOpen((v) => !v)}

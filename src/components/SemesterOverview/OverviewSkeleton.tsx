@@ -93,7 +93,7 @@ const OverviewSkeleton: React.FC<{ courses: CourseInfo[] }> = ({ courses }) => {
                 >
                   <CourseRing pct={0} done={false} />
                   <span className="course-stat-text">
-                    <span className="course-stat-name">{capitalizeWords(c.name)}</span>
+                    <span className="course-stat-name" dir="auto">{capitalizeWords(c.name)}</span>
                     <span className="course-stat-meta"><Bar w="5.5rem" /></span>
                   </span>
                   <span className="course-stat-pct"><Bar w="2rem" /></span>
@@ -108,7 +108,7 @@ const OverviewSkeleton: React.FC<{ courses: CourseInfo[] }> = ({ courses }) => {
                 <li key={c.name} className="finals-row">
                   <span className="finals-tile ov-skel-tile" />
                   <span className="finals-text">
-                    <span className="finals-row-name">{capitalizeWords(c.name)}</span>
+                    <span className="finals-row-name" dir="auto">{capitalizeWords(c.name)}</span>
                     <span className="finals-sub"><Bar w="6.5rem" /></span>
                   </span>
                 </li>

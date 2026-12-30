@@ -244,13 +244,32 @@
 }
 
 /* Edit inputs take the Name / Link columns. */
-.cip-table-row .cip-input:nth-of-type(1) {
-  flex: 1 1 0;
+.cip-field {
+  position: relative;
   min-width: 0;
 }
-.cip-table-row .cip-input:nth-of-type(2) {
-  flex: 1.5 1 0;
-  min-width: 0;
+.cip-field.is-name { flex: 1 1 0; }
+.cip-field.is-url { flex: 1.5 1 0; }
+
+/* No label here: what's wrong sits inside the field, at its end. */
+.cip-field .field-error {
+  position: absolute;
+  inset-block: 1px;
+  right: 1px;
+  padding: 0 0.55rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cip-field .cip-input[aria-invalid="true"] {
+  background: var(--surface);
+  border-color: var(--danger);
+}
+
+.cip-field .cip-input[aria-invalid="true"]::placeholder {
+  color: transparent;
 }
 
 /* Name cell: icon tile + label. */
@@ -474,14 +493,6 @@
   color: var(--danger-text);
 }
 
-.cip-row-error {
-  flex: 1 1 100%;
-  order: 99;
-  font-size: var(--text-xs);
-  color: var(--danger-text);
-  margin-top: 0.2rem;
-}
-
 /* Below 1024px App.css forces .homework-table-scroll to overflow: visible, so
    a max-height there would clip rows instead of scrolling them. Let both lists
    flow at full height on small screens and rely on the page scroll. */
@@ -528,12 +539,8 @@
 
 @media (max-width: 900px) {
   /* URL input wraps to its own row below name + actions. */
-  .cip-table-row .cip-input:nth-of-type(2) {
+  .cip-field.is-url {
     flex: 1 1 100%;
     order: 5;
-  }
-  .cip-row-error {
-    flex: 1 1 100%;
-    order: 6;
   }
 }

@@ -45,7 +45,7 @@ const SemesterGrades: React.FC<Props> = ({ byCourse, courses, onSelectCourse }) 
             {empty ? name.trim().charAt(0) : formatGrade(c.grade!)}
           </span>
           <span className="course-stat-text">
-            <span className="course-stat-name">
+            <span className="course-stat-name" dir="auto">
               <bdi>{name}</bdi>
             </span>
             <span className="course-stat-progress">

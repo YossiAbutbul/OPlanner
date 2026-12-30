@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import Modal from "./Modal";
+import { NoteOrError } from "./FieldLabel";
 import type { YearTreeData } from "../types/models";
 import type { LinkCourseResult } from "../utility/initializeDatabase";
 import "../css/LinkCourseModal.css";
@@ -104,10 +105,12 @@ const LinkCourseModal: React.FC<Props> = ({ isOpen, course, from, years, onClose
         </>
       }
     >
-      <p className="link-course-lead">
-        <strong dir="auto">{course}</strong> stays in {fromLabel}. The semester you pick shows it
-        too — the same tasks, notes and grades, kept in one place.
-      </p>
+      <NoteOrError error={error}>
+        <p className="link-course-lead">
+          <strong dir="auto">{course}</strong> stays in {fromLabel}. The semester you pick shows it
+          too: the same tasks, notes and grades, kept in one place.
+        </p>
+      </NoteOrError>
 
       <div className="link-course-list" role="radiogroup" aria-label="Semester">
         {groups.map((g) => (
@@ -151,12 +154,6 @@ const LinkCourseModal: React.FC<Props> = ({ isOpen, course, from, years, onClose
           </div>
         ))}
       </div>
-
-      {error && (
-        <p className="link-course-error" role="alert">
-          {error}
-        </p>
-      )}
     </Modal>
   );
 };

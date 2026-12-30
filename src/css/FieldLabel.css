@@ -1,0 +1,66 @@
+/* A field's label and, on the same line, what's wrong with the field. The
+   line is as tall without the error, so showing one never moves the form. */
+.field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1rem 0 0.4rem;
+}
+
+.field-label:first-child {
+  margin-top: 0;
+}
+
+.field-label > label,
+.app-modal-body .field-label > label {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.field-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+  color: var(--danger-text);
+}
+
+.field-error svg {
+  flex-shrink: 0;
+}
+
+/* The field it's about. */
+.app-modal-body [aria-invalid="true"][aria-invalid="true"][aria-invalid="true"] {
+  border-color: var(--danger);
+  background-color: var(--danger-tint);
+}
+
+/* Both share one grid cell: whichever shows, the space stays the same. */
+.note-or-error {
+  display: grid;
+}
+
+.note-or-error > * {
+  grid-area: 1 / 1;
+}
+
+.note-under {
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+
+.has-error > .note-under {
+  opacity: 0;
+}
+
+.note-error,
+.app-modal-body .note-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--danger-text);
+}

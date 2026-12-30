@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import Modal from "./Modal";
-import { MAX_EXAM_LABEL_LEN } from "../services/courseMeta";
+import FieldLabel, { fieldProps } from "./FieldLabel";
+import { useFieldErrors } from "../hooks/useFieldErrors";
+import { isValidLinkUrl, MAX_EXAM_LABEL_LEN } from "../services/courseMeta";
 import "../css/ExamsPanel.css";
 
 interface Props {
@@ -40,10 +42,15 @@ const ExamRowModal: React.FC<Props> = ({
     }
   }, [isOpen, initialName, initialUrl, initialSolutionUrl]);
 
+  const badLink = (raw: string) => !!raw.trim() && !isValidLinkUrl(normalizeUrl(raw)) && "That's not a link";
+  const { errorOf, show, check } = useFieldErrors(
+    { "exam-name": !name.trim() && "Enter a name", "exam-url": badLink(url), "exam-solution": badLink(solutionUrl) },
+    isOpen
+  );
+
   const save = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    onSave(trimmed, normalizeUrl(url), normalizeUrl(solutionUrl));
+    if (!check()) return;
+    onSave(name.trim(), normalizeUrl(url), normalizeUrl(solutionUrl));
   };
 
   return (
@@ -56,46 +63,45 @@ const ExamRowModal: React.FC<Props> = ({
           <button className="app-modal-btn-cancel" onClick={onClose}>
             Cancel
           </button>
-          <button className="app-modal-btn-primary" onClick={save} disabled={!name.trim()}>
+          <button className="app-modal-btn-primary" onClick={save}>
             Save
           </button>
         </>
       }
     >
-      <label className="exam-row-field">
-        <span>Exam name</span>
-        <input
-          type="text"
-          autoFocus
-          maxLength={MAX_EXAM_LABEL_LEN}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") save(); }}
-          placeholder="e.g. 2022b Moed A"
-        />
-      </label>
-
-      <label className="exam-row-field">
-        <span>Exam link <em>(optional)</em></span>
-        <input
-          type="url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") save(); }}
-          placeholder="https://…"
-        />
-      </label>
-
-      <label className="exam-row-field">
-        <span>Solution link <em>(optional)</em></span>
-        <input
-          type="url"
-          value={solutionUrl}
-          onChange={(e) => setSolutionUrl(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") save(); }}
-          placeholder="https://…"
-        />
-      </label>
+      <FieldLabel htmlFor="exam-name" error={errorOf("exam-name")}>Exam name</FieldLabel>
+      <input
+        {...fieldProps("exam-name", errorOf("exam-name"))}
+        type="text"
+        autoFocus
+        maxLength={MAX_EXAM_LABEL_LEN}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") save(); }}
+        placeholder="e.g. 2022b Moed A"
+      />
+      <FieldLabel htmlFor="exam-url" error={errorOf("exam-url")}>Exam link (optional)</FieldLabel>
+      <input
+        {...fieldProps("exam-url", errorOf("exam-url"))}
+        type="text"
+        inputMode="url"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        onBlur={() => show("exam-url")}
+        onKeyDown={(e) => { if (e.key === "Enter") save(); }}
+        placeholder="https://…"
+      />
+      <FieldLabel htmlFor="exam-solution" error={errorOf("exam-solution")}>Solution link (optional)</FieldLabel>
+      <input
+        {...fieldProps("exam-solution", errorOf("exam-solution"))}
+        type="text"
+        inputMode="url"
+        value={solutionUrl}
+        onChange={(e) => setSolutionUrl(e.target.value)}
+        onBlur={() => show("exam-solution")}
+        onKeyDown={(e) => { if (e.key === "Enter") save(); }}
+        placeholder="https://…"
+      />
     </Modal>
   );
 };

@@ -4,6 +4,32 @@
   width: 100%;
 }
 
+.cs-wrap.is-icon { width: auto; }
+
+.cs-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--label-2);
+  cursor: pointer;
+}
+
+.cs-icon:hover,
+.cs-icon[aria-expanded="true"] { background: var(--fill-2); color: var(--label); }
+
+.cs-heading {
+  flex-shrink: 0;
+  padding: 0.45rem 0.65rem 0.35rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--label-3);
+}
+
 .cs-trigger {
   display: flex;
   align-items: center;

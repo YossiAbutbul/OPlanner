@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
 import Modal from "./Modal";
 import ColorPicker from "./ColorPicker";
+import FieldLabel, { fieldProps } from "./FieldLabel";
+import { useFieldErrors } from "../hooks/useFieldErrors";
+import { courseNameProblem } from "../utility/initializeDatabase";
 import "../css/TabSettingsModal.css";
 
 interface Props {
@@ -10,6 +13,7 @@ interface Props {
   currentColor: string;
   /** Whether the persisted color is set (controls Clear-button enabled state). */
   hasExplicitColor: boolean;
+  taken: string[]; // names of the other courses in the semester
   onClose: () => void;
   onSave: (name: string, color: string | null) => Promise<void> | void;
 }
@@ -22,6 +26,7 @@ const CourseEditModal: React.FC<Props> = ({
   currentName,
   currentColor,
   hasExplicitColor,
+  taken,
   onClose,
   onSave,
 }) => {
@@ -39,8 +44,13 @@ const CourseEditModal: React.FC<Props> = ({
     }
   }, [isOpen, currentName, currentColor, hasExplicitColor]);
 
+  const { errorOf, check } = useFieldErrors(
+    { "course-edit-name": courseNameProblem(capitalizeWords(name), taken) },
+    isOpen
+  );
+
   const handleSave = async () => {
-    if (!name.trim()) return;
+    if (!check()) return;
     setBusy(true);
     try {
       await onSave(capitalizeWords(name.trim()), color);
@@ -71,16 +81,16 @@ const CourseEditModal: React.FC<Props> = ({
             type="button"
             className="app-modal-btn-primary"
             onClick={handleSave}
-            disabled={busy || !name.trim()}
+            disabled={busy}
           >
             {busy ? "Saving…" : "Save"}
           </button>
         </>
       }
     >
-      <label htmlFor="course-edit-name">Name</label>
+      <FieldLabel htmlFor="course-edit-name" error={errorOf("course-edit-name")}>Name</FieldLabel>
       <input
-        id="course-edit-name"
+        {...fieldProps("course-edit-name", errorOf("course-edit-name"))}
         type="text"
         value={name}
         onChange={(e) => setName(e.target.value)}

@@ -1,6 +1,6 @@
 import confetti from "canvas-confetti";
 
-// User preference — confetti can be toggled off from the settings menu.
+// User preference: confetti can be toggled off in Settings.
 // Stored in localStorage; absence (default) means "on" so first-time
 // users still get the burst.
 const PREF_KEY = "oplanner.prefs.confetti";

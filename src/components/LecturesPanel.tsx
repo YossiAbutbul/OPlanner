@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { Check, CheckCheck, Link2, ListPlus, Play, Plus, Video } from "lucide-react";
 import Modal from "./Modal";
+import FieldLabel, { fieldProps } from "./FieldLabel";
 import LectureCard from "./LectureCard";
 import LectureSetupModal from "./LectureSetupModal";
 import { requireUid } from "../firebase";
+import { useFieldErrors } from "../hooks/useFieldErrors";
 import { updateCourseMeta, useCourseMeta } from "../hooks/useCourseMeta";
 import { useToast } from "../context/ToastContext";
 import { createTaskRef } from "../services/homework";
@@ -28,8 +30,10 @@ const LinkModal: React.FC<{ value: string; onSave: (url: string) => void; onClos
 }) => {
   const [url, setUrl] = useState(value);
   const clean = url.trim();
-  const bad = !!clean && !isValidLinkUrl(clean);
-  const save = () => { if (!bad) { onSave(clean); onClose(); } };
+  const { errorOf, show, check } = useFieldErrors({
+    "course-recordings": !!clean && !isValidLinkUrl(clean) && "Start with https://",
+  });
+  const save = () => { if (check()) { onSave(clean); onClose(); } };
   return (
     <Modal
       isOpen
@@ -38,22 +42,23 @@ const LinkModal: React.FC<{ value: string; onSave: (url: string) => void; onClos
       footer={
         <>
           <button type="button" className="app-modal-btn-cancel" onClick={onClose}>Cancel</button>
-          <button type="button" className="app-modal-btn-primary" onClick={save} disabled={bad}>Save</button>
+          <button type="button" className="app-modal-btn-primary" onClick={save}>Save</button>
         </>
       }
     >
       <p>Opens for every lecture that has no link of its own.</p>
+      <FieldLabel htmlFor="course-recordings" error={errorOf("course-recordings")}>Link</FieldLabel>
       <input
+        {...fieldProps("course-recordings", errorOf("course-recordings"))}
+        onBlur={() => show("course-recordings")}
         type="text"
         inputMode="url"
-        aria-label="Recordings link"
         value={url}
         maxLength={2000}
         placeholder="https://…"
         onChange={(e) => setUrl(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") save(); }}
       />
-      {bad && <p className="lec-error" role="alert">Must be a valid http(s) link</p>}
     </Modal>
   );
 };

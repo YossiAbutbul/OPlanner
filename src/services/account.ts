@@ -5,8 +5,8 @@ import {
   reauthenticateWithRedirect,
   signOut,
 } from "firebase/auth";
-import { clearIndexedDbPersistence, terminate, waitForPendingWrites } from "firebase/firestore";
-import { auth, db, googleProvider } from "../firebase";
+import { auth, googleProvider } from "../firebase";
+import { clearLocalKeys, clearOfflineCopy, flushWrites } from "./localData";
 
 // Password accounts confirm with their password; others (Google) sign in
 // again.
@@ -20,6 +20,8 @@ const FRESH_SIGN_IN_SEC = 4 * 60;
 // Set before the Google sign-in redirect so the deletion the user already
 // confirmed carries on when they come back. sessionStorage: this tab only.
 const PENDING_KEY = "oplanner.pendingDelete";
+// Same, for adding a passkey: settings reopen on Security.
+const PENDING_PASSKEY_KEY = "oplanner.pendingPasskey";
 
 const reauthError = (e: unknown): Error => {
   const code = (e as { code?: string })?.code ?? "";
@@ -30,11 +32,44 @@ const reauthError = (e: unknown): Error => {
   return new Error("Couldn't confirm it's you. Try again.");
 };
 
-const signedInRecently = async (): Promise<boolean> => {
+// Password accounts confirm it's them on the spot.
+const confirmPassword = async (password: string | undefined): Promise<void> => {
+  const user = auth.currentUser;
+  try {
+    if (!password || !user?.email) throw Object.assign(new Error(), { code: "auth/wrong-password" });
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  } catch (e) {
+    throw reauthError(e);
+  }
+};
+
+export const signedInRecently = async (): Promise<boolean> => {
   const user = auth.currentUser;
   if (!user) return false;
   const { authTime } = await user.getIdTokenResult(true);
   return Date.now() - Date.parse(authTime) < FRESH_SIGN_IN_SEC * 1000;
+};
+
+const callAccount = async (method: "POST" | "DELETE", failure: string): Promise<void> => {
+  const token = await auth.currentUser?.getIdToken(true);
+  let res: Response;
+  try {
+    res = await fetch("/api/account", { method, headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    throw new Error("You're offline. Check your connection and try again.");
+  }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    throw new Error(typeof body?.error === "string" ? body.error : failure);
+  }
+};
+
+// Ends the session on every device, this one included. Changes still on
+// their way to the server have to land first, or signing out loses them.
+export const signOutEverywhere = async (): Promise<void> => {
+  if (!(await flushWrites())) throw new Error("You're offline. Check your connection and try again.");
+  await callAccount("POST", "Couldn't sign out your devices. Try again.");
+  await signOut(auth);
 };
 
 // Server-side delete, then leave this browser clean.
@@ -44,27 +79,13 @@ const finishDeletion = async (): Promise<void> => {
 
   // Let queued offline writes land first, so none re-create data after the
   // server deletes it.
-  await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, 5000))]);
-
-  const token = await user.getIdToken(true);
-  let res: Response;
-  try {
-    res = await fetch("/api/account", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-  } catch {
-    throw new Error("You're offline. Check your connection and try again.");
-  }
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-    throw new Error(typeof body?.error === "string" ? body.error : "Couldn't delete your account. Try again.");
-  }
+  await flushWrites();
+  await callAccount("DELETE", "Couldn't delete your account. Try again.");
 
   // The account is gone; clear what this browser kept about it.
-  Object.keys(localStorage)
-    .filter((k) => k.startsWith("oplanner."))
-    .forEach((k) => localStorage.removeItem(k));
+  clearLocalKeys(true);
   await signOut(auth).catch(() => {});
-  await terminate(db).catch(() => {});
-  await clearIndexedDbPersistence(db).catch(() => {});
+  await clearOfflineCopy();
 };
 
 // Deletes the account after a fresh sign-in. Resolves "deleted" when done,
@@ -77,12 +98,7 @@ export const deleteAccount = async (password?: string): Promise<"deleted" | "red
   if (!user) throw new Error("You're not signed in.");
 
   if (usesPassword()) {
-    try {
-      if (!password || !user.email) throw Object.assign(new Error(), { code: "auth/wrong-password" });
-      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
-    } catch (e) {
-      throw reauthError(e);
-    }
+    await confirmPassword(password);
   } else if (!(await signedInRecently())) {
     sessionStorage.setItem(PENDING_KEY, user.uid);
     await reauthenticateWithRedirect(user, googleProvider);
@@ -93,13 +109,39 @@ export const deleteAccount = async (password?: string): Promise<"deleted" | "red
   return "deleted";
 };
 
-// True when this tab came back from the sign-in that a deletion asked for.
-export const hasPendingDeletion = (uid: string): boolean => {
+const isPending = (key: string, uid: string): boolean => {
   try {
-    return sessionStorage.getItem(PENDING_KEY) === uid;
+    return sessionStorage.getItem(key) === uid;
   } catch {
     return false;
   }
+};
+
+// True when this tab came back from the sign-in that a deletion asked for.
+export const hasPendingDeletion = (uid: string): boolean => isPending(PENDING_KEY, uid);
+
+// The server adds a passkey only just after a sign-in. Resolves "confirmed",
+// or "redirecting" when a Google account is sent to sign in again.
+export const confirmForPasskey = async (password?: string): Promise<"confirmed" | "redirecting"> => {
+  const user = auth.currentUser;
+  if (!user) throw new Error("You're not signed in.");
+  if (await signedInRecently()) return "confirmed";
+  if (usesPassword()) {
+    await confirmPassword(password);
+    // The new sign-in time is in the next token, not the one in hand.
+    await user.getIdToken(true);
+    return "confirmed";
+  }
+  sessionStorage.setItem(PENDING_PASSKEY_KEY, user.uid);
+  await reauthenticateWithRedirect(user, googleProvider);
+  return "redirecting";
+};
+
+// True once, when this tab came back from that sign-in.
+export const takePendingPasskey = (uid: string): boolean => {
+  if (!isPending(PENDING_PASSKEY_KEY, uid)) return false;
+  sessionStorage.removeItem(PENDING_PASSKEY_KEY);
+  return true;
 };
 
 // Finishes a deletion started before the Google sign-in redirect.

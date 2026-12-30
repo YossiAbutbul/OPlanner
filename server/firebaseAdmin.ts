@@ -36,11 +36,18 @@ export const authenticate = async (
 ): Promise<{ user: DecodedIdToken; allowed: boolean } | Response> => {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!token) return json(401, { error: "Sign in to use the assistant." });
+  if (!token) return json(401, { error: "Sign in first." });
   admin();
   try {
     // checkRevoked: a signed-out or disabled account stops working at once.
     const user = await getAuth().verifyIdToken(token, true);
+    // Signing in with a passkey uses a custom token; make sure the email the
+    // allowlist checks is there either way.
+    if (!user.email) {
+      const record = await getAuth().getUser(user.uid);
+      user.email = record.email;
+      user.email_verified = record.emailVerified;
+    }
     const allowed = isAllowed(user.email, user.email_verified, parseAllowlist(process.env.AGENT_ALLOWED_EMAILS));
     return { user, allowed };
   } catch {

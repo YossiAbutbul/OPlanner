@@ -282,6 +282,7 @@ const SemesterOverview: React.FC<Props> = ({
         isOpen={addOpen}
         year={year}
         semesterKey={semesterKey}
+        taken={courses.map((c) => c.name)}
         onClose={() => setAddOpen(false)}
         onAdded={(name) => {
           setAddOpen(false);

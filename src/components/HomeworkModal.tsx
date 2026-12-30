@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import EditorModal from "./EditorModal";
+import FieldLabel, { fieldProps } from "./FieldLabel";
+import { useFieldErrors } from "../hooks/useFieldErrors";
 import Reveal from "./Reveal";
 import { useHomework } from "../context/HomeworkContext";
 import { useToast } from "../context/ToastContext";
@@ -163,15 +165,22 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
   const lectureOn = canBeLecture && kind === "lecture";
   const cleanUrl = recordingUrl.trim();
   const cleanStop = parseStoppedAt(stoppedAt);
-  const urlError = lectureOn && !!cleanUrl && !isValidLinkUrl(cleanUrl);
-  const stopError = lectureOn && cleanStop === null;
+  const { errorOf, show, check } = useFieldErrors(
+    {
+      "homework-name": !name.trim() && "Enter a name",
+      "homework-date": !dueDate && "Pick a date",
+      "hw-stopped": lectureOn && status !== "COMPLETED" && cleanStop === null && "Like 42:10",
+      "hw-recording": lectureOn && !!cleanUrl && !isValidLinkUrl(cleanUrl) && "Start with https://",
+    },
+    isOpen
+  );
 
   const handleSave = () => {
     const courseData = editHomework || selectedCourseData;
     if (!courseData) return;
     const { year, semester } = courseData;
     const course = availableCourses !== undefined ? courseChoice : (courseData.course ?? "");
-    if (!name.trim() || !dueDate || urlError || stopError) return;
+    if (!check()) return;
 
     const wasLecture = !!editHomework && isLecture(editHomework);
     const nextStop = status === "COMPLETED" ? "" : cleanStop ?? "";
@@ -260,6 +269,8 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
           const tag = t.tagName;
           if (
             tag === "TEXTAREA" ||
+            // Enter on a button presses that button.
+            tag === "BUTTON" ||
             t.isContentEditable ||
             (tag === "INPUT" && (t as HTMLInputElement).type === "search") ||
             t.closest(".tp-popover")
@@ -274,9 +285,6 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
-
-  const canSave =
-    !!name.trim() && !!dueDate && !urlError && !stopError && !!(selectedCourseData || editHomework) && !isLoading;
 
   // Resolve the task's course so the notes editor can offer its links via "@".
   const courseCtx = editHomework ?? selectedCourseData;
@@ -295,7 +303,7 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
       noun={lectureOn ? "lecture" : "task"}
       isEdit={!!editHomework}
       itemName={name}
-      canSave={canSave}
+      canSave={!!(selectedCourseData || editHomework)}
       saving={isLoading}
       onSave={handleSave}
       onDelete={deleteTask}
@@ -306,9 +314,9 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
       onNotesChange={setNotes}
       noteLinks={courseMeta.links}
     >
-      <label htmlFor="homework-name">Name</label>
+      <FieldLabel htmlFor="homework-name" error={errorOf("homework-name")}>Name</FieldLabel>
       <input
-        id="homework-name"
+        {...fieldProps("homework-name", errorOf("homework-name"))}
         type="text"
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -317,6 +325,8 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
         autoFocus
       />
       <WhenFields
+        id="homework"
+        dateError={errorOf("homework-date")}
         date={dueDate}
         onDateChange={setDueDate}
         allDay={allDay}
@@ -369,9 +379,10 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
           />
         </div>
         <Reveal sideways show={lectureOn && status !== "COMPLETED"}>
-          <label htmlFor="hw-stopped">Stopped at</label>
+          <FieldLabel htmlFor="hw-stopped" error={errorOf("hw-stopped")}>Stopped at</FieldLabel>
           <input
-            id="hw-stopped"
+            {...fieldProps("hw-stopped", errorOf("hw-stopped"))}
+            onBlur={() => show("hw-stopped")}
             type="text"
             value={stoppedAt}
             maxLength={9}
@@ -379,14 +390,14 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
             autoComplete="off"
             onChange={(e) => setStoppedAt(e.target.value)}
           />
-          {stopError && <p className="lec-error" role="alert">Use minutes and seconds, like 42:10</p>}
         </Reveal>
       </div>
       <Reveal show={lectureOn}>
         <div className="modal-field">
-          <label htmlFor="hw-recording">Recording link</label>
+          <FieldLabel htmlFor="hw-recording" error={errorOf("hw-recording")}>Recording link</FieldLabel>
           <input
-            id="hw-recording"
+            {...fieldProps("hw-recording", errorOf("hw-recording"))}
+            onBlur={() => show("hw-recording")}
             type="text"
             inputMode="url"
             value={recordingUrl}
@@ -395,7 +406,6 @@ const HomeworkModal: React.FC<HomeworkModalProps> = ({
             autoComplete="off"
             onChange={(e) => setRecordingUrl(e.target.value)}
           />
-          {urlError && <p className="lec-error" role="alert">Must be a valid http(s) link</p>}
         </div>
       </Reveal>
     </EditorModal>

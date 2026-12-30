@@ -1,0 +1,655 @@
+/* Settings (SettingsModal and its pages). */
+
+/* ===== Two panes: the list runs the full height of the window, and the
+   page beside it scrolls on its own. ===== */
+.app-modal:has(.stg:not(.is-narrow)) {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 220px minmax(0, 1fr);
+  width: min(94%, 760px);
+  max-width: 760px;
+  height: min(500px, 100%);
+  padding: 0;
+  overflow: hidden;
+}
+
+.app-modal:has(.stg:not(.is-narrow)) > .app-modal-body,
+.stg:not(.is-narrow) {
+  display: contents;
+}
+
+.app-modal:has(.stg:not(.is-narrow)) > .app-modal-header {
+  grid-area: 1 / 2;
+  margin: 0;
+  padding: 1.1rem 1.1rem 0.9rem 1.75rem;
+}
+
+.app-modal:has(.stg:not(.is-narrow)) .app-modal-title {
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+}
+
+.stg:not(.is-narrow) .stg-nav {
+  grid-area: 1 / 1 / -1 / 2;
+  padding: 0.75rem;
+  border-right: 1px solid var(--separator);
+  background: var(--surface-2);
+}
+
+.stg:not(.is-narrow) .stg-panel {
+  grid-area: 2 / 2;
+  padding: 0.35rem 1.75rem 1.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* On a phone the sheet keeps one height from page to page. */
+.stg.is-narrow {
+  min-height: 60svh;
+}
+
+/* ===== The list ===== */
+.stg-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.stg-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stg-nav button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 38px;
+  padding: 0.35rem 0.55rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stg-nav button:hover {
+  background: var(--fill);
+}
+
+.stg-nav button:active {
+  background: var(--fill-3);
+}
+
+.stg-nav button[aria-current] {
+  background: var(--fill-2);
+  font-weight: 600;
+}
+
+.stg-nav-label {
+  flex: 1;
+}
+
+.stg-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: #fff;
+}
+
+.stg-tile.is-general { background: #7a7d85; }
+.stg-tile.is-reminders { background: #e2553d; }
+.stg-tile.is-security { background: #17994a; }
+
+.stg-avatar {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--fill-2);
+}
+
+.stg-me-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.stg-me-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stg-me-text strong {
+  font-weight: 600;
+}
+
+.stg-me-text span {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--label-3);
+}
+
+.stg-chevron {
+  flex-shrink: 0;
+  color: var(--label-4);
+}
+
+.stg:not(.is-narrow) .stg-me {
+  padding-block: 0.5rem;
+}
+
+/* Phone: the same list as grouped rows. */
+.is-narrow .stg-nav {
+  gap: 1.25rem;
+}
+
+.is-narrow .stg-me,
+.is-narrow .stg-nav-list {
+  border-radius: var(--radius-lg);
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.is-narrow .stg-nav button {
+  min-height: 52px;
+  padding: 0.6rem 0.9rem;
+  gap: 0.8rem;
+  font-size: 1rem;
+}
+
+.is-narrow .stg-nav-list {
+  gap: 0;
+}
+
+.is-narrow .stg-nav-list button {
+  position: relative;
+  border-radius: 0;
+}
+
+.is-narrow .stg-tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.is-narrow .stg-tile svg {
+  width: 17px;
+  height: 17px;
+}
+
+.is-narrow .stg-me .stg-avatar {
+  width: 48px;
+  height: 48px;
+}
+
+.is-narrow .stg-me-text span {
+  font-size: 0.8125rem;
+}
+
+/* The line starts where the text does. */
+.is-narrow .stg-nav-list button + button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(0.9rem + 30px + 0.8rem);
+  height: 1px;
+  background: var(--separator);
+}
+
+/* ===== Pages: groups of rows ===== */
+.stg-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.stg-group-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--label);
+}
+
+.stg-card {
+  border-radius: var(--radius-lg);
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.stg-note {
+  margin-top: 0.5rem;
+  padding-inline: 0.9rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--label-3);
+}
+
+.app-modal-body .stg-note .note-error {
+  font-size: inherit;
+}
+
+.stg-row,
+.app-modal-body label.stg-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  box-sizing: border-box;
+  border: none;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+}
+
+.app-modal-body label.stg-row {
+  cursor: pointer;
+}
+
+.stg-card > * + .stg-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0.9rem;
+  height: 1px;
+  background: var(--separator);
+}
+
+.stg-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+
+.stg-row-title {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--label);
+}
+
+.stg-row-sub {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--label-3);
+}
+
+.stg-row.is-disabled > * {
+  opacity: 0.45;
+}
+
+.stg-row-icon {
+  flex-shrink: 0;
+  color: var(--label-2);
+}
+
+.stg-value {
+  font-size: 0.9375rem;
+  color: var(--label-3);
+}
+
+.stg-select {
+  flex-shrink: 0;
+  width: 144px;
+}
+
+/* A row that is one action. */
+.stg-row-btn {
+  color: var(--accent-text);
+  font-size: 0.9375rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.stg-row-btn.is-danger {
+  color: var(--danger-text);
+}
+
+.stg-row-btn:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+.stg-row-btn:active:not(:disabled) {
+  background: var(--fill-2);
+}
+
+.stg-row-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.stg-password {
+  padding: 0.75rem 0.9rem 0.9rem;
+}
+
+/* Where reminders stand: a colored dot, then the words. */
+.stg-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--label-4);
+  vertical-align: 1px;
+}
+
+.stg-status.is-ok::before { background: var(--color-accent); }
+.stg-status.is-warn::before { background: var(--warning); }
+
+/* ===== Account ===== */
+.stg-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.25rem 0;
+  text-align: center;
+}
+
+.stg-profile .stg-avatar {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 0.6rem;
+}
+
+.stg-profile strong {
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.stg-profile span {
+  font-size: 0.875rem;
+  color: var(--label-3);
+  overflow-wrap: anywhere;
+}
+
+/* ===== Appearance: pick it by looking at it ===== */
+.stg-themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.stg-theme {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--label-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.stg-theme[aria-checked="true"] {
+  color: var(--label);
+}
+
+.stg-mini {
+  display: flex;
+  height: 104px;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px var(--border);
+  overflow: hidden;
+  transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+
+.stg-theme:hover .stg-mini {
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.stg-theme:active .stg-mini {
+  transform: scale(0.985);
+}
+
+.stg-theme[aria-checked="true"] .stg-mini {
+  box-shadow: 0 0 0 2px var(--elevated), 0 0 0 4px var(--color-accent);
+}
+
+.stg-mini.is-light { --page: #f7f7f5; --ink: #1a1a1c; --box: #fff; --line: #e4e4e4; }
+.stg-mini.is-dark { --page: #121315; --ink: #f2f2f4; --box: #1f2024; --line: #303137; }
+
+.stg-mini-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 26%;
+  padding: 12px 9px;
+  box-sizing: border-box;
+  /* The app's own sidebar is dark in both. */
+  background: #16171a;
+}
+
+.stg-mini-side i {
+  height: 5px;
+  border-radius: 3px;
+  background: #3d3f46;
+}
+
+.stg-mini-side i:first-child { background: #7b7e87; }
+.stg-mini-side i:last-child { width: 65%; }
+
+.stg-mini-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 8px;
+  padding: 12px;
+  background: var(--page);
+}
+
+.stg-mini-page b {
+  width: 46%;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--ink);
+}
+
+.stg-mini-page u {
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #1db954 62%, var(--line) 62%);
+}
+
+.stg-mini-page > span {
+  display: flex;
+  flex: 1;
+  gap: 7px;
+}
+
+.stg-mini-page > span i {
+  flex: 1;
+  border-radius: 6px;
+  background: var(--box);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.stg-theme-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.stg-theme-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  color: #fff;
+}
+
+.stg-theme[aria-checked="true"] .stg-theme-check {
+  background: var(--color-accent);
+  box-shadow: none;
+}
+
+/* ===== Switch ===== */
+.stg-switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.stg-switch input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.stg-switch-track {
+  display: inline-flex;
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+
+/* White in both appearances, like a system switch. */
+.stg-switch-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.12);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.stg-switch input:checked + .stg-switch-track {
+  background: var(--color-accent);
+}
+
+.stg-switch input:checked + .stg-switch-track .stg-switch-thumb {
+  transform: translateX(18px);
+}
+
+.stg-switch input:focus-visible + .stg-switch-track {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ===== Buttons ===== */
+.stg-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
+.stg-btn {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0.3rem 0.8rem;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--fill-2);
+  color: var(--label);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+
+.stg-btn:hover:not(:disabled) {
+  background: var(--fill-3);
+}
+
+.stg-btn:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+}
+
+.stg-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.stg-btn.is-primary {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.stg-btn.is-primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.stg-btn.is-danger {
+  background: var(--danger-tint);
+  color: var(--danger-text);
+}
+
+.stg-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--label-3);
+  cursor: pointer;
+}
+
+.stg-icon-btn:hover {
+  background: var(--fill-2);
+  color: var(--danger-text);
+}
+
+@media (pointer: coarse) {
+  .stg-btn {
+    min-height: 44px;
+    padding-inline: 1rem;
+  }
+
+  .stg-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .stg-card,
+  .is-narrow .stg-me,
+  .is-narrow .stg-nav-list {
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+}
