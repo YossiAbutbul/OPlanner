@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import CourseEditModal from "./CourseEditModal";
 import TimeBlockModal from "./TimeBlockModal";
 
+vi.mock("../firebase", () => ({ db: {}, auth: {}, requireUid: () => "u1" }));
+
 describe("field errors", () => {
   const course = {
     isOpen: true, currentName: "Algebra", currentColor: "#7c4dff", hasExplicitColor: true,
