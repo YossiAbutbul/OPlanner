@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useState } from "react";
 import { useHomework } from "../context/HomeworkContext";
 import { useToast } from "../context/ToastContext";
+import Linger from "./Linger";
 import DeleteModal from "./DeleteModal";
 import "../css/HomeworkTable.css";
 import { Pencil, Trash2, Check, Clock, AlertCircle } from "lucide-react";
@@ -143,43 +144,47 @@ const HomeworkTable: React.FC<HomeworkTableProps> = ({ tasks, onAddTask, loading
           </ul>
         </div>
       )}
-      {confirmDelete && (
-        <DeleteModal
-          isOpen={!!confirmDelete}
-          onClose={() => setConfirmDelete(null)}
-          onConfirm={confirmDeleteTask}
-          title="Confirm Delete"
-          message={`Are you sure you want to delete this homework: "${confirmDelete.name}"?`}
-        />
-      )}
-      {isModalOpen && (
-        <Suspense fallback={null}>
-          <HomeworkModal
-            isOpen={isModalOpen}
-            onClose={() => {
-              setModalOpen(false);
-              setEditHomework(null);
-            }}
-            onSave={(id, name, dueDate, status, year, semester, course, ignoreOverdue, startTime, endTime, notes, color, lecture) => {
-              if (!name || !dueDate) {
-                toast.error("Name and due date are required", {
-                  description: "Fill both in before saving the task.",
-                });
-                return;
-              }
-              addHomework(id, name, dueDate, status, year, semester, course, ignoreOverdue, undefined, startTime, endTime, notes, color, undefined, lecture);
-              toast.success(id ? "Task updated" : "Task added", {
-                description: `${name}\nDue ${dueDate} · ${course}`,
-              });
-              setModalOpen(false);
-              setEditHomework(null);
-            }}
-            editHomework={editHomework}
-            selectedCourseData={null}
-            isLoading={false}
+      <Linger>
+        {confirmDelete && (
+          <DeleteModal
+            isOpen={!!confirmDelete}
+            onClose={() => setConfirmDelete(null)}
+            onConfirm={confirmDeleteTask}
+            title="Confirm Delete"
+            message={`Are you sure you want to delete this homework: "${confirmDelete.name}"?`}
           />
-        </Suspense>
-      )}
+        )}
+      </Linger>
+      <Linger>
+        {isModalOpen && (
+          <Suspense fallback={null}>
+            <HomeworkModal
+              isOpen={isModalOpen}
+              onClose={() => {
+                setModalOpen(false);
+                setEditHomework(null);
+              }}
+              onSave={(id, name, dueDate, status, year, semester, course, ignoreOverdue, startTime, endTime, notes, color, lecture) => {
+                if (!name || !dueDate) {
+                  toast.error("Name and due date are required", {
+                    description: "Fill both in before saving the task.",
+                  });
+                  return;
+                }
+                addHomework(id, name, dueDate, status, year, semester, course, ignoreOverdue, undefined, startTime, endTime, notes, color, undefined, lecture);
+                toast.success(id ? "Task updated" : "Task added", {
+                  description: `${name}\nDue ${dueDate} · ${course}`,
+                });
+                setModalOpen(false);
+                setEditHomework(null);
+              }}
+              editHomework={editHomework}
+              selectedCourseData={null}
+              isLoading={false}
+            />
+          </Suspense>
+        )}
+      </Linger>
     </div>
   );
 };

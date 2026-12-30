@@ -28,10 +28,10 @@ const LEAD_MS = 35;
 
 // What moves on the screen...
 const RIDERS =
-  ".app-modal, .ne-wrap-expanded .ne-panel-box, .toast-stack, .rs-agent-form, .rs-agent-intro > *, [data-rides-keyboard]";
+  ".app-modal:not([data-stage=leaving], [data-stage=out]), .ne-wrap-expanded .ne-panel-box, .toast-stack, .rs-agent-form, .rs-agent-intro > *, [data-rides-keyboard]";
 // ...and what scrolls inside it: each scroller, and what in it moves along.
 const SCROLLERS = [
-  [".app-modal", ".app-modal-body"],
+  [".app-modal:not([data-stage=leaving], [data-stage=out])", ".app-modal-body"],
   [".main-content", "*"],
   [".ne-editor", "*"],
   [".rs-agent-log", "*"],
@@ -144,9 +144,11 @@ const move = (steps: Step[], then: () => void, since?: number) => {
     // The buttons at the end of a dialog's form go with it.
     const along = start > end && el.matches(".app-modal-body") ? el.nextElementSibling : null;
     for (const part of along ? [el, along] : [el]) {
-      // `translate`, so it adds to an element's own transform (a dialog
-      // opening, or being dragged).
-      const animation = part.animate({ translate: [`0 ${start}px`, `0 ${end}px`] }, since === undefined ? BY_ITSELF : WITH_KEYBOARD);
+      // On top of an element's own movement: a dialog coming in, or dragged.
+      const animation = part.animate(
+        { translate: [`0 ${start}px`, `0 ${end}px`] },
+        { ...(since === undefined ? BY_ITSELF : WITH_KEYBOARD), composite: "add" }
+      );
       if (since !== undefined) animation.startTime = since;
       moves.push(animation);
     }
@@ -222,6 +224,63 @@ const foresee = (parts: Part[], by: number) => {
   return ends;
 };
 
+// See useSheet.
+const at = (stage: "in" | "leaving" | "out") => document.querySelector<HTMLElement>(`.app-modal[data-stage=${stage}]`);
+
+/** Takes a sheet all the way up or down with the keyboard, in place of the
+ *  transition in Modal.css, which would start a frame or more later. */
+const carry = (sheet: HTMLElement, up: boolean, since: number, then?: () => void) => {
+  sheet.style.transition = "none";
+  const below = `0 ${sheet.offsetHeight}px`;
+  const animation = sheet.animate({ translate: up ? [below, "0 0"] : ["0 0", below] }, WITH_KEYBOARD);
+  animation.startTime = since;
+  animation.onfinish = () => {
+    animation.cancel();
+    then?.();
+    // Where Modal.css has it by now is where it got to.
+    void sheet.offsetTop;
+    sheet.style.transition = "";
+  };
+};
+
+// Whoever waits for the keyboard to set off, up or down.
+let waiting: { up: boolean; go: (rides: boolean) => void }[] = [];
+// A field was just focused that brings one up.
+let coming = false;
+// The browser tells as it sets off (Android).
+let tells = false;
+const WAIT_MS = 350;
+const setOff = (up: boolean) => {
+  const now = waiting.filter((w) => w.up === up);
+  waiting = waiting.filter((w) => w.up !== up);
+  now.forEach((w) => w.go(true));
+};
+
+/** Runs `go(true)` as the keyboard sets off (at once where the browser doesn't
+ *  tell), or `go(false)` if none is about to. Returns a way to call it off. */
+export const withKeyboard = (up: boolean, go: (rides: boolean) => void): (() => void) => {
+  const expected = up ? coming : height > 0;
+  if (!tells || !expected) {
+    go(expected);
+    return () => {};
+  }
+  const entry = { up, go };
+  const drop = () => (waiting = waiting.filter((w) => w !== entry));
+  const timer = window.setTimeout(() => {
+    drop();
+    go(false);
+  }, WAIT_MS);
+  entry.go = (rides) => {
+    window.clearTimeout(timer);
+    go(rides);
+  };
+  waiting.push(entry);
+  return () => {
+    window.clearTimeout(timer);
+    drop();
+  };
+};
+
 /** Moves everything with the keyboard, which set off at `since`, and runs
  *  `change`, the layout it ends in, once they're there. */
 const ride = (by: number, since: number, change: () => void) => {
@@ -242,9 +301,15 @@ const ride = (by: number, since: number, change: () => void) => {
     slide(change);
   };
   const going = steps.filter(moving);
-  if (!going.length) return arrive();
+  // A sheet on its way out keeps the layout it has.
+  const leaving = at("leaving") ?? at("out");
+  if (!going.length && !leaving) return arrive();
   pending = change;
-  move(going, arrive, since);
+  if (going.length) move(going, arrive, since);
+  if (leaving) {
+    moves.forEach((m) => (m.onfinish = null));
+    carry(leaving, false, since, () => pending === change && arrive());
+  }
 };
 
 // Chrome on Android leaves the keyboard to the page if asked, and tells as it
@@ -254,7 +319,7 @@ interface VirtualKeyboard extends EventTarget {
   readonly boundingRect: DOMRect;
 }
 
-// Elsewhere: how tall the keyboard was, to make room for it before it's there. 0: focusing
+// How tall the keyboard was, to make room for it before it's there. 0: focusing
 // a field didn't bring one up (a real keyboard is attached).
 const MEMORY = "keyboardHeight";
 const remember = (kb: number) => {
@@ -283,6 +348,7 @@ export const watchKeyboard = (): (() => void) => {
   const touch = isCoarsePointer();
   const own = touch ? (navigator as { virtualKeyboard?: VirtualKeyboard }).virtualKeyboard : undefined;
   if (own) own.overlaysContent = true;
+  tells = !!own;
 
   let open = false;
   let covered = 0;
@@ -328,25 +394,33 @@ export const watchKeyboard = (): (() => void) => {
       const restore = keepEnd();
       lay(kb, vvt);
       restore();
-      if (grew) reveal();
+      if (grew && !at("in")) reveal();
       announce();
     };
-    if (own) ride(kb - laid, performance.now() - LEAD_MS, change);
+    // A sheet still below the screen takes its place there, and comes up to it.
+    const since = performance.now() - LEAD_MS;
+    const entering = at("in");
+    if (own && entering) {
+      slide(change);
+      if (kb && waiting.length) carry(entering, true, since);
+    } else if (own) ride(kb - laid, since, change);
     else slide(change);
   };
 
   const stopExpecting = () => {
     window.clearTimeout(expecting);
     expecting = 0;
+    coming = false;
   };
 
   const update = () => {
     const real = measure();
     if (real.kb + real.vvt > 0) {
       stopExpecting();
-      if (!own) remember(real.kb + real.vvt);
+      remember(real.kb + real.vvt);
     } else if (expecting) return;
     place(real);
+    if (own) setOff(real.kb > 0);
   };
 
   // Browsers bring the keyboard up only for something the user just did.
@@ -362,11 +436,13 @@ export const watchKeyboard = (): (() => void) => {
       frame = requestAnimationFrame(() => slide(reveal));
       return;
     }
-    if (own) return;
+    // Only a sheet still below the screen can have its room made unseen.
+    if (own && !at("in")?.contains(e.target as Element)) return;
     const kb = usualHeight();
-    if (kb <= MIN_KEYBOARD || !willOpen(e.target)) return;
+    if (kb <= MIN_KEYBOARD || !(own ? navigator.userActivation?.isActive : willOpen(e.target))) return;
+    coming = true;
     expecting = window.setTimeout(() => {
-      expecting = 0;
+      stopExpecting();
       const real = measure();
       if (!real.kb) remember(0);
       place(real);
