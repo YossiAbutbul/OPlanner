@@ -11,8 +11,10 @@
   /* Ends above the keyboard, so every field can scroll into view. */
   box-sizing: border-box;
   padding-bottom: var(--kb);
-  transition: padding-bottom var(--kb-move);
 }
+
+/* Behind a dialog it has nothing to show. */
+body:has(> .app-modal-overlay) .main-layout { padding-bottom: 0; }
 
 .main-content {
   flex: 1;

@@ -938,7 +938,6 @@
     transform: none;
     width: 100%;
     height: min(88svh, calc(100svh - var(--kb) - var(--vvt) - 0.5rem));
-    transition: bottom var(--kb-move), height var(--kb-move);
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     box-shadow: var(--shadow-lg);
     animation: ne-sheet-in var(--dur-3) var(--ease-out);
