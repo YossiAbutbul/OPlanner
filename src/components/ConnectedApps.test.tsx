@@ -101,6 +101,28 @@ describe("ConnectedApps", () => {
     expect(api.letAppWrite).toHaveBeenLastCalledWith("a1", true);
   });
 
+  it("shows that the changes are loading, only where an app is connected", async () => {
+    let answer: (list: unknown) => void = () => {};
+    api.listConnectedApps.mockReturnValue(new Promise((r) => (answer = r)));
+    const { unmount } = render(<ConnectedApps />);
+    expect(screen.queryByText("Recent changes")).not.toBeInTheDocument();
+    unmount();
+    api.lastConnectedApps.mockReturnValue([CLAUDE]);
+    render(<ConnectedApps />);
+    expect(screen.getByRole("status", { name: "Loading recent changes" })).toBeInTheDocument();
+    answer({ apps: [CLAUDE], changes: [] });
+    expect(await screen.findByText("No recent changes")).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading recent changes" })).not.toBeInTheDocument();
+  });
+
+  it("stops loading the changes when the list can't load", async () => {
+    api.lastConnectedApps.mockReturnValue([CLAUDE]);
+    api.listConnectedApps.mockRejectedValue(new Error("Offline"));
+    render(<ConnectedApps />);
+    await screen.findByText("Offline");
+    expect(screen.queryByText("Recent changes")).not.toBeInTheDocument();
+  });
+
   it("lists what apps changed, and takes one back", async () => {
     const change = (n: number) => ({ id: `c${n}`, app: "claude", at: 0, kind: "added", names: [`Task ${n}`], course: null });
     // Still there after the app was disconnected.

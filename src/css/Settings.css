@@ -731,6 +731,28 @@ a.stg-row-btn {
   color: var(--accent-text);
 }
 
+/* Stand-ins for a row's text and button, at their real heights. */
+.stg-skel.skeleton {
+  display: block;
+  height: 1em;
+  max-width: 100%;
+  margin: calc((1lh - 1em) / 2) 0;
+}
+.stg-skel.is-title { width: 8rem; }
+.stg-skel.is-sub { width: 14rem; }
+.stg-skel.skeleton.is-btn {
+  flex-shrink: 0;
+  width: 58px;
+  height: 32px;
+  margin: 0;
+  border-radius: var(--radius-full);
+}
+
+.stg-none {
+  color: var(--label-3);
+  font-weight: 400;
+}
+
 .stg-steps {
   display: flex;
   flex-direction: column;
