@@ -57,8 +57,23 @@ const OPEN = { height: "auto", opacity: 1, overflow: "hidden" };
 const SHOWN = 5;
 const DID = { added: "Added", done: "Marked done", reopened: "Marked not done" };
 
-// What the apps changed lately, each with a way back.
-const RecentChanges: React.FC<{ changes: AppChange[]; onUndone: (id: string) => void }> = ({ changes, onUndone }) => {
+// Holds the place of a change while the list is on its way.
+const LoadingChange: React.FC = () => (
+  <div role="status" aria-label="Loading recent changes">
+    <SettingsRow
+      title={<span className="skeleton stg-skel is-title" />}
+      sub={<span className="skeleton stg-skel is-sub" />}
+    >
+      <span className="skeleton stg-skel is-btn" />
+    </SettingsRow>
+  </div>
+);
+
+// What the apps changed lately, each with a way back. Null: still loading.
+const RecentChanges: React.FC<{ changes: AppChange[] | null; onUndone: (id: string) => void }> = ({
+  changes,
+  onUndone,
+}) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -76,10 +91,11 @@ const RecentChanges: React.FC<{ changes: AppChange[]; onUndone: (id: string) => 
     }
   };
 
-  if (!changes.length && !error) return null;
   return (
     <SettingsGroup title="Recent changes" note={<NoteOrError error={error}>Changes can be undone for a week.</NoteOrError>}>
-      {(all ? changes : changes.slice(0, SHOWN)).map((c) => (
+      {!changes && <LoadingChange />}
+      {changes?.length === 0 && <SettingsRow title={<span className="stg-none">No recent changes</span>} />}
+      {changes && (all ? changes : changes.slice(0, SHOWN)).map((c) => (
         <SettingsRow
           key={c.id}
           title={<bdi>{c.names.length === 1 ? c.names[0] : `${c.names.length} tasks`}</bdi>}
@@ -106,7 +122,7 @@ const RecentChanges: React.FC<{ changes: AppChange[]; onUndone: (id: string) => 
           </button>
         </SettingsRow>
       ))}
-      {!all && changes.length > SHOWN && (
+      {changes && !all && changes.length > SHOWN && (
         <button type="button" className="stg-row stg-row-btn" onClick={() => setAll(true)}>
           Show all {changes.length}
         </button>
@@ -120,11 +136,13 @@ const RecentChanges: React.FC<{ changes: AppChange[]; onUndone: (id: string) => 
 const ConnectedApps: React.FC = () => {
   // Starts from what was true last time. Null: never loaded on this device.
   const [connected, setConnected] = useState<ConnectedApp[] | null>(lastConnectedApps);
-  const [changes, setChanges] = useState<AppChange[]>([]);
+  const [changes, setChanges] = useState<AppChange[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The app whose steps, or whose "are you sure", is showing.
   const [open, setOpen] = useState<string | null>(null);
+  // Worth a place while loading, or empty, only once an app is connected.
+  const showChanges = changes?.length || (connected?.length && (changes || !error));
   const transition = useReducedMotion() ? { duration: 0 } : SPRING_SNAPPY;
 
   useEffect(() => {
@@ -274,7 +292,12 @@ const ConnectedApps: React.FC = () => {
           );
         })}
       </SettingsGroup>
-      <RecentChanges changes={changes} onUndone={(id) => setChanges((list) => list.filter((c) => c.id !== id))} />
+      {showChanges ? (
+        <RecentChanges
+          changes={changes}
+          onUndone={(id) => setChanges((list) => list && list.filter((c) => c.id !== id))}
+        />
+      ) : null}
     </>
   );
 };
